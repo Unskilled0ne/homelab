@@ -18,6 +18,14 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+    networks:
+      - default
+      - homelab-net
+
+networks:
+  default:
+  homelab-net:
+    external: true
 
 volumes:
   open-webui-data:

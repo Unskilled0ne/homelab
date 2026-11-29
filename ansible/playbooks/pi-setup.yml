@@ -1,0 +1,60 @@
+---
+- name: Setup and Maintain Raspberry Pi 4 NDR Sensor Node
+  hosts: pi
+  become: true
+  tasks:
+    - name: Ensure required packages are installed
+      ansible.builtin.apt:
+        name:
+          - suricata
+          - git
+          - python3
+          - python3-venv
+          - python3-pip
+          - prometheus-node-exporter
+          - nginx
+          - ethtool
+          - jq
+          - curl
+        state: present
+        update_cache: true
+
+    - name: Ensure NDR sensor runtime directory exists
+      ansible.builtin.file:
+        path: /var/lib/pi4-ndr
+        state: directory
+        owner: ndrsensor
+        group: ndrsensor
+        mode: '0750'
+
+    - name: Ensure Zeek log directory exists
+      ansible.builtin.file:
+        path: /var/log/zeek
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Ensure Suricata IDS service is active and enabled
+      ansible.builtin.systemd:
+        name: suricata
+        state: started
+        enabled: true
+
+    - name: Ensure Zeek network monitor service is active and enabled
+      ansible.builtin.systemd:
+        name: zeek
+        state: started
+        enabled: true
+
+    - name: Ensure Prometheus Node Exporter service is active and enabled
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        state: started
+        enabled: true
+
+    - name: Ensure Pi NDR Forwarder service is active and enabled
+      ansible.builtin.systemd:
+        name: pi4-ndr-forwarder
+        state: started
+        enabled: true

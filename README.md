@@ -53,9 +53,9 @@ homelab/
 ├── docker/
 │   ├── ai/            # Ollama GPU pass-through + Open-WebUI
 │   ├── monitoring/    # Prometheus, Grafana, Loki, Promtail, cAdvisor, Uptime Kuma
-│   ├── security/      # Wazuh SIEM, Caldera adversary emulation
-│   └── services/      # Traefik v3 reverse proxy, AdGuard Home DNS
-├── ansible/           # Automations for PC & Raspberry Pi sensor
+│   ├── security/      # Wazuh SIEM, Aegis-SOAR incident response, ShadowPot honeypot
+│   └── services/      # Traefik v3 reverse proxy, AdGuard Home DNS, Homepage
+├── ansible/           # Automations for PC (Arch) & Raspberry Pi 4 NDR sensor
 ├── scripts/           # Management, backup (Restic), and diagnostic scripts
 └── docs/              # System architecture specs and runbooks
 ```

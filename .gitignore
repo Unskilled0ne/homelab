@@ -7,6 +7,13 @@
 *.pfx
 secrets/
 *.age
+*ACCESS*.md
+HOMELAB_ACCESS.md
+
+# Homepage local generated boilerplate
+docker/services/homepage/config/custom.css
+docker/services/homepage/config/custom.js
+docker/services/homepage/config/proxmox.yaml
 
 # Runtime data & DB storage
 data/

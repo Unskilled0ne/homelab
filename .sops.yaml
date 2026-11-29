@@ -1,0 +1,7 @@
+creation_rules:
+  - path_regex: .*\.enc\.env$
+    age: "age1ql2r2lujxz4jvu9x67c8p4p3dcqrxq0zlqw7prkv6gk7re84dqssvt0mgk"
+  - path_regex: .*\.enc\.ya?ml$
+    age: "age1ql2r2lujxz4jvu9x67c8p4p3dcqrxq0zlqw7prkv6gk7re84dqssvt0mgk"
+  - path_regex: .*\.enc\.json$
+    age: "age1ql2r2lujxz4jvu9x67c8p4p3dcqrxq0zlqw7prkv6gk7re84dqssvt0mgk"

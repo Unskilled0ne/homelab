@@ -2,44 +2,54 @@ http:
   routers:
     portal-router:
       rule: "Host(`portal.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: portal-service
+      tls: {}
     grafana-router:
       rule: "Host(`grafana.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: grafana-service
+      tls: {}
     prometheus-router:
       rule: "Host(`prometheus.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: prometheus-service
+      tls: {}
     uptime-router:
       rule: "Host(`uptime.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: uptime-service
+      tls: {}
     cadvisor-router:
       rule: "Host(`cadvisor.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: cadvisor-service
+      tls: {}
     ai-router:
       rule: "Host(`ai.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: ai-service
+      tls: {}
     trap-router:
       rule: "Host(`trap.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: trap-service
+      tls: {}
     soc-router:
       rule: "Host(`soc.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: soc-service
+      tls: {}
     dns-router:
       rule: "Host(`dns.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: dns-service
+      tls: {}
     soar-router:
       rule: "Host(`soar.lab`)"
-      entryPoints: ["web"]
+      entryPoints: ["web", "websecure"]
       service: soar-service
+      tls: {}
 
   services:
     soar-service:
@@ -87,3 +97,13 @@ http:
   serversTransports:
     insecureTransport:
       insecureSkipVerify: true
+
+tls:
+  certificates:
+    - certFile: /etc/traefik/certs/lab-wildcard.crt
+      keyFile: /etc/traefik/certs/lab-wildcard.key
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /etc/traefik/certs/lab-wildcard.crt
+        keyFile: /etc/traefik/certs/lab-wildcard.key

@@ -1,4 +1,31 @@
 services:
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: docker-socket-proxy
+    restart: unless-stopped
+    environment:
+      - CONTAINERS=1
+      - SERVICES=1
+      - TASKS=1
+      - NETWORKS=1
+      - NODES=1
+      - INFO=1
+      - VERSION=1
+      - EVENTS=1
+      - POST=0
+      - DELETE=0
+      - EXEC=0
+      - VOLUMES=0
+      - SECRETS=0
+      - CONFIGS=0
+      - PLUGINS=0
+      - SWARM=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - default
+      - homelab-net
+
   traefik:
     image: traefik:latest
     container_name: traefik
@@ -8,13 +35,13 @@ services:
       - "443:443"
       - "127.0.0.1:8080:8080"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - traefik-certs:/letsencrypt
+      - ./traefik/certs:/etc/traefik/certs:ro
       - ./traefik/dynamic:/etc/traefik/dynamic:ro
     command:
       - "--api.dashboard=true"
       - "--api.insecure=true"
       - "--providers.docker=true"
+      - "--providers.docker.endpoint=tcp://docker-socket-proxy:2375"
       - "--providers.docker.exposedbydefault=false"
       - "--providers.file.directory=/etc/traefik/dynamic"
       - "--providers.file.watch=true"
@@ -25,6 +52,8 @@ services:
     networks:
       - default
       - homelab-net
+    depends_on:
+      - docker-socket-proxy
 
   homepage:
     image: ghcr.io/gethomepage/homepage:latest
@@ -34,7 +63,6 @@ services:
       - "127.0.0.1:3005:3000"
     volumes:
       - ./homepage/config:/app/config
-      - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
       - LOG_LEVEL=info
       - HOMEPAGE_ALLOWED_HOSTS=*
@@ -43,6 +71,8 @@ services:
     networks:
       - default
       - homelab-net
+    depends_on:
+      - docker-socket-proxy
 
   adguardhome:
     image: adguard/adguardhome:latest
@@ -59,10 +89,10 @@ services:
       - homelab-net
 
 volumes:
-  traefik-certs:
   adguard-work:
   adguard-conf:
 
 networks:
+  default:
   homelab-net:
     external: true

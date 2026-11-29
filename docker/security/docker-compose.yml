@@ -25,6 +25,8 @@ services:
     volumes:
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/soar-incident-response/logs:/app/logs
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/soar-incident-response/config.yaml:/app/config.yaml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - default
       - homelab-net

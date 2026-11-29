@@ -5,8 +5,11 @@
 *.pem
 *.crt
 *.pfx
+*.srl
 secrets/
 *.age
+docker/services/traefik/certs/*
+!docker/services/traefik/certs/.gitkeep
 *ACCESS*.md
 HOMELAB_ACCESS.md
 

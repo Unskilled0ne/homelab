@@ -40,7 +40,7 @@ services:
       - homelab-net
 
   herald:
-    image: python:3.13-slim
+    image: python:3.15-slim
     container_name: herald
     restart: unless-stopped
     user: "1000:1000"

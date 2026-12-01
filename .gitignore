@@ -1,6 +1,8 @@
 # Secrets & Credentials
 .env
 *.env
+!*.enc.env
+/secrets.enc.env
 *.key
 *.pem
 *.crt
@@ -17,6 +19,7 @@ HOMELAB_ACCESS.md
 docker/services/homepage/config/custom.css
 docker/services/homepage/config/custom.js
 docker/services/homepage/config/proxmox.yaml
+docker/services/homepage/config/logs/
 
 # Runtime data & DB storage
 data/

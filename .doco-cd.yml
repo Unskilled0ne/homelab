@@ -1,0 +1,21 @@
+name: services
+working_dir: docker/services
+remove_orphans: true
+reconciliation: true
+---
+name: auth
+working_dir: docker/auth
+env_files: [secrets.enc.env]
+remove_orphans: true
+reconciliation: true
+---
+name: monitoring
+working_dir: docker/monitoring
+env_files: [secrets.enc.env]
+remove_orphans: true
+reconciliation: true
+---
+name: security
+working_dir: docker/security
+remove_orphans: true
+reconciliation: true

@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: docker-compose
+    directories:
+      - /docker/ai
+      - /docker/auth
+      - /docker/gitops
+      - /docker/monitoring
+      - /docker/services
+      - /docker/security/wazuh-docker/single-node
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

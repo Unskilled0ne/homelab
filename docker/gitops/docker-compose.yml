@@ -1,0 +1,35 @@
+name: gitops
+
+services:
+  doco-cd:
+    image: ghcr.io/kimdre/doco-cd:0.139.0
+    container_name: doco-cd
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Athens
+      LOG_LEVEL: info
+      SOPS_AGE_KEY_FILE: /run/secrets/sops_age_key
+      POLL_CONFIG: |
+        - url: https://github.com/Unskilled0ne/homelab.git
+          reference: main
+          interval: 2m
+    secrets:
+      - sops_age_key
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - data:/data
+    networks:
+      - default
+      - homelab-net
+
+secrets:
+  sops_age_key:
+    file: ${SOPS_AGE_KEY_FILE:-/home/unskilledone/.config/sops/age/keys.txt}
+
+networks:
+  default:
+  homelab-net:
+    external: true
+
+volumes:
+  data:

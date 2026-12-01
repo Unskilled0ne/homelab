@@ -1,0 +1,6 @@
+[Unit]
+Description=Export Docker container health for Prometheus
+
+[Service]
+Type=oneshot
+ExecStart=%h/homelab/scripts/container-health.sh

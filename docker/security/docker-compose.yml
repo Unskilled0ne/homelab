@@ -1,6 +1,9 @@
+name: security
+
 services:
   shadowpot:
     image: shadowpot:latest
+    pull_policy: never
     container_name: shadowpot
     restart: unless-stopped
     ports:
@@ -17,6 +20,7 @@ services:
 
   aegis-soar:
     image: aegis-soar:latest
+    pull_policy: never
     container_name: aegis-soar
     restart: unless-stopped
     ports:

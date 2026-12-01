@@ -192,6 +192,7 @@ def deliver(channel, body):
         )
         try:
             with urllib.request.urlopen(request, timeout=15):
+                log.info("%s: %s", channel, body["title"])
                 return
         except urllib.error.HTTPError as error:
             if error.code == 429:

@@ -104,7 +104,7 @@ jobs:
       - run: pip install pyyaml ruff
 
       - name: Lint Python
-        run: ruff check scripts
+        run: ruff check scripts docker/security/wazuh-docker/single-node/config/wazuh_integrations/custom-aegis-soar.py
 
       - name: Validate Falco rules
         run: |
@@ -113,6 +113,9 @@ jobs:
 
       - name: Replay detection tests through Wazuh
         run: python scripts/test_detections.py
+
+      - name: Replay CrowdSec honeypot scenario
+        run: scripts/test-crowdsec.sh
 
       - name: Validate attack range selection
         run: python scripts/range_coverage.py --list

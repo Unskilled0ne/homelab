@@ -4,6 +4,7 @@ http:
       rule: "Host(`auth.lab`)"
       entryPoints: [websecure]
       service: auth-service
+      middlewares: [crowdsec]
       tls: {}
     auth-outpost-router:
       rule: 'HostRegexp(`^[a-z0-9-]+\.lab$`) && PathPrefix(`/outpost.goauthentik.io/`)'
@@ -15,74 +16,84 @@ http:
       rule: "Host(`portal.lab`)"
       entryPoints: [websecure]
       service: portal-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     grafana-router:
       rule: "Host(`grafana.lab`)"
       entryPoints: [websecure]
       service: grafana-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     prometheus-router:
       rule: "Host(`prometheus.lab`)"
       entryPoints: [websecure]
       service: prometheus-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     alertmanager-router:
       rule: "Host(`alertmanager.lab`)"
       entryPoints: [websecure]
       service: alertmanager-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     uptime-router:
       rule: "Host(`uptime.lab`)"
       entryPoints: [websecure]
       service: uptime-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     cadvisor-router:
       rule: "Host(`cadvisor.lab`)"
       entryPoints: [websecure]
       service: cadvisor-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     ai-router:
       rule: "Host(`ai.lab`)"
       entryPoints: [websecure]
       service: ai-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     trap-router:
       rule: "Host(`trap.lab`)"
       entryPoints: [websecure]
       service: trap-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     soc-router:
       rule: "Host(`soc.lab`)"
       entryPoints: [websecure]
       service: soc-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     dns-router:
       rule: "Host(`dns.lab`)"
       entryPoints: [websecure]
       service: dns-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
     soar-router:
       rule: "Host(`soar.lab`)"
       entryPoints: [websecure]
       service: soar-service
-      middlewares: [authentik]
+      middlewares: [crowdsec, authentik]
       tls: {}
 
   middlewares:
+    crowdsec:
+      plugin:
+        crowdsec:
+          enabled: true
+          crowdsecMode: stream
+          updateIntervalSeconds: 15
+          crowdsecLapiScheme: http
+          crowdsecLapiHost: crowdsec:8080
+          crowdsecLapiKey: '{{ env "CROWDSEC_BOUNCER_KEY" }}'
     authentik:
       forwardAuth:
         address: http://authentik-server:9000/outpost.goauthentik.io/auth/traefik
         trustForwardHeader: true
+        maxResponseBodySize: 1048576
         authResponseHeaders:
           - X-authentik-username
           - X-authentik-groups

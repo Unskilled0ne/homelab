@@ -1,5 +1,6 @@
 name: services
 working_dir: docker/services
+env_files: [secrets.enc.env]
 remove_orphans: true
 reconciliation: true
 ---

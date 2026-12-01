@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-01T00:50:00.000000+00:00", "honeypot": "ShadowPot", "event_type": "login_attempt", "session_id": "y", "source": {"ip": "172.23.0.1", "port": 43004}, "auth": {"username": "root", "password": "toor"}, "command": null}

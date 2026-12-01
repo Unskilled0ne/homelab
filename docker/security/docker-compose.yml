@@ -2,8 +2,7 @@ name: security
 
 services:
   shadowpot:
-    image: shadowpot:latest
-    pull_policy: never
+    image: ghcr.io/unskilled0ne/shadowpot:sha-8446500b1ee9623a05ed4d005c006bb6bfb50b46@sha256:a7d3646d7358c808253b8cad2e664c85cbcbb020c12f2b8e7aa51337c7af4dc8
     container_name: shadowpot
     restart: unless-stopped
     ports:
@@ -19,8 +18,7 @@ services:
       - homelab-net
 
   aegis-soar:
-    image: aegis-soar:latest
-    pull_policy: never
+    image: ghcr.io/unskilled0ne/aegis-soar:sha-2b94fc167223ada6f465214f228c31a1e7e1c5e4@sha256:0fd3971645254b8826806c693ecdda3fe0c110dc7101512fab81a820541989eb
     container_name: aegis-soar
     restart: unless-stopped
     ports:

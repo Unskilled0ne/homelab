@@ -38,6 +38,7 @@
           - ethtool
           - jq
           - curl
+          - python3-debian
         state: present
         update_cache: true
 
@@ -127,7 +128,8 @@
     - name: Ensure Zeek writes JSON logs
       ansible.builtin.lineinfile:
         path: "{{ zeek_site_policy }}"
-        line: "@load policy/tuning/json-logs.zeek"
+        regexp: '^(@load policy/tuning/json-logs\.zeek|redef LogAscii::use_json = T;)'
+        line: "redef LogAscii::use_json = T;"
         state: present
       notify: Restart zeek
 
@@ -139,6 +141,7 @@
         suites: [stable]
         components: [main]
         signed_by: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+        install_python_debian: true
 
     - name: Install Wazuh agent
       ansible.builtin.apt:

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Wazuh integration: forward an alert to Aegis-SOAR for triage.
+"""Wazuh integration: POST the alert JSON to hook_url (Aegis-SOAR, Herald).
 
-Wazuh invokes this as: custom-aegis-soar <alert_file> <api_key> <hook_url>
+Wazuh invokes this as: <integration> <alert_file> <api_key> <hook_url>
 """
 
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -13,12 +14,13 @@ import urllib.request
 LOG_FILE = "/var/ossec/logs/integrations.log"
 TOKEN_FILE = "/var/ossec/etc/aegis-soar/token"
 RETRIES = 3
+NAME = os.path.splitext(os.path.basename(sys.argv[0]))[0]
 
 
 def log(message):
     try:
         with open(LOG_FILE, "a", encoding="utf-8") as handle:
-            handle.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} custom-aegis-soar: {message}\n")
+            handle.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {NAME}: {message}\n")
     except OSError:
         pass
 

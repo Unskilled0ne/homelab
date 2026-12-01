@@ -52,8 +52,33 @@ services:
       - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
       - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
       - "--entrypoints.websecure.address=:443"
+      - "--accesslog=true"
+      - "--experimental.plugins.crowdsec.modulename=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
+      - "--experimental.plugins.crowdsec.version=v1.8.2"
     environment:
       - DOCKER_API_VERSION=1.45
+      - CROWDSEC_BOUNCER_KEY=${CROWDSEC_BOUNCER_KEY:?set CROWDSEC_BOUNCER_KEY}
+    networks:
+      - default
+      - homelab-net
+    depends_on:
+      - docker-socket-proxy
+      - crowdsec
+
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.2
+    container_name: crowdsec
+    restart: unless-stopped
+    environment:
+      - COLLECTIONS=crowdsecurity/traefik crowdsecurity/linux crowdsecurity/http-cve crowdsecurity/whitelist-good-actors
+      - BOUNCER_KEY_traefik=${CROWDSEC_BOUNCER_KEY:?set CROWDSEC_BOUNCER_KEY}
+    volumes:
+      - ./crowdsec/acquis.yaml:/etc/crowdsec/acquis.yaml:ro
+      - ./crowdsec/parsers/shadowpot-logs.yaml:/etc/crowdsec/parsers/s01-parse/shadowpot-logs.yaml:ro
+      - ./crowdsec/scenarios/shadowpot-touch.yaml:/etc/crowdsec/scenarios/shadowpot-touch.yaml:ro
+      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/logs:/var/log/shadowpot:ro
+      - crowdsec-data:/var/lib/crowdsec/data
+      - crowdsec-config:/etc/crowdsec
     networks:
       - default
       - homelab-net
@@ -95,6 +120,8 @@ services:
       - homelab-net
 
 volumes:
+  crowdsec-data:
+  crowdsec-config:
   adguard-work:
   adguard-conf:
 

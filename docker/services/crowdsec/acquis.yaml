@@ -1,0 +1,11 @@
+source: docker
+docker_host: tcp://docker-socket-proxy:2375
+container_name:
+  - traefik
+labels:
+  type: traefik
+---
+filenames:
+  - /var/log/shadowpot/shadowpot.json
+labels:
+  type: shadowpot

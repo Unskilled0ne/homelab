@@ -35,6 +35,10 @@ scrape_configs:
     static_configs:
       - targets: ['authentik-server:9300']
 
+  - job_name: crowdsec
+    static_configs:
+      - targets: ['crowdsec:6060']
+
   - job_name: falco
     static_configs:
       - targets: ['falco:8765']

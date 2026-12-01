@@ -1,0 +1,15 @@
+type: trigger
+name: homelab/shadowpot-touch
+description: Ban any source that interacts with the ShadowPot honeypot from every real service
+filter: evt.Meta.log_type == 'shadowpot' && evt.Meta.source_ip != ''
+groupby: evt.Meta.source_ip
+blackhole: 10m
+labels:
+  service: ssh
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1110
+  behavior: ssh:bruteforce
+  label: ShadowPot honeypot interaction
+  remediation: true

@@ -1,0 +1,19 @@
+name: homelab/shadowpot-logs
+description: Parse ShadowPot honeypot JSON events
+filter: evt.Parsed.program == 'shadowpot'
+onsuccess: next_stage
+statics:
+  - meta: log_type
+    value: shadowpot
+  - meta: service
+    value: ssh
+  - meta: source_ip
+    expression: JsonExtract(evt.Parsed.message, "source.ip")
+  - meta: event_type
+    expression: JsonExtract(evt.Parsed.message, "event_type")
+  - meta: target_user
+    expression: JsonExtract(evt.Parsed.message, "auth.username")
+  - parsed: command
+    expression: JsonExtract(evt.Parsed.message, "command")
+  - target: evt.StrTime
+    expression: JsonExtract(evt.Parsed.message, "timestamp")

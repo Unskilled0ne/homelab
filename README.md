@@ -162,6 +162,19 @@ Detections are code, and every change to them is tested.
 python3 -I scripts/test_detections.py
 ```
 
+### Response
+
+High-severity Wazuh alerts (level 10+, which includes every ATT&CK-mapped Falco and Zeek detection) are forwarded by the `custom-aegis-soar` integration to Aegis-SOAR's `/api/v1/alerts/wazuh` endpoint for LLM triage and the containment approval gate. Delivery attempts are logged to `/var/ossec/logs/integrations.log` in the manager.
+
+CrowdSec reads Traefik access logs through the socket proxy and ShadowPot's event log. Any public IP that touches the honeypot trips `homelab/shadowpot-touch` and is banned from every `*.lab` service by the Traefik bouncer, which runs before Authentik. ShadowPot itself is never blocked, so attackers keep feeding it. Private ranges are whitelisted. Enrol the instance in the CrowdSec console to share signals and receive the community blocklist:
+
+```bash
+docker exec crowdsec cscli console enroll <enrollment-key>
+docker exec crowdsec cscli decisions list
+```
+
+`scripts/test-crowdsec.sh` replays honeypot fixtures through a throwaway CrowdSec and asserts the ban and the whitelist; CI runs it on every push.
+
 ### Attack range and coverage
 
 `docker/range/` is an Ubuntu target on an `internal: true` Docker network with no route to the LAN or internet. `docker/range/atomics.yml` pins 19 Atomic Red Team tests across 14 techniques to an exact upstream commit. The runner refuses to execute unless the target is attached only to internal networks.

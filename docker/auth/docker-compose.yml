@@ -1,0 +1,63 @@
+name: auth
+
+x-authentik: &authentik
+  image: ghcr.io/goauthentik/server:2026.8.7
+  restart: unless-stopped
+  shm_size: 512mb
+  environment:
+    AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?set AUTHENTIK_SECRET_KEY}
+    AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD:?set AUTHENTIK_BOOTSTRAP_PASSWORD}
+    AUTHENTIK_POSTGRESQL__HOST: postgresql
+    AUTHENTIK_POSTGRESQL__NAME: authentik
+    AUTHENTIK_POSTGRESQL__USER: authentik
+    AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS:?set PG_PASS}
+    AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+  volumes:
+    - authentik-data:/data
+    - ./blueprints:/blueprints/custom:ro
+  depends_on:
+    postgresql:
+      condition: service_healthy
+
+services:
+  postgresql:
+    image: postgres:16.16-alpine
+    container_name: authentik-postgresql
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${PG_PASS:?set PG_PASS}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d authentik -U authentik"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    volumes:
+      - postgresql-data:/var/lib/postgresql/data
+
+  server:
+    <<: *authentik
+    container_name: authentik-server
+    command: server
+    ports:
+      - "127.0.0.1:9000:9000"
+    networks:
+      - default
+      - homelab-net
+
+  worker:
+    <<: *authentik
+    container_name: authentik-worker
+    command: worker
+
+networks:
+  default:
+  homelab-net:
+    external: true
+
+volumes:
+  postgresql-data:
+  authentik-data:

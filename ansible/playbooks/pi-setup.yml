@@ -2,6 +2,22 @@
 - name: Setup and Maintain Raspberry Pi 4 NDR Sensor Node
   hosts: pi
   become: true
+  vars:
+    wazuh_version: "4.14.11"
+    wazuh_manager: 10.42.0.1
+    wazuh_agent_name: scaleless
+    zeek_log_dir: /var/log/zeek
+    zeek_site_policy: /opt/zeek/share/zeek/site/local.zeek
+  handlers:
+    - name: Restart wazuh-agent
+      ansible.builtin.systemd:
+        name: wazuh-agent
+        state: restarted
+
+    - name: Restart zeek
+      ansible.builtin.systemd:
+        name: zeek
+        state: restarted
   tasks:
     - name: Ensure required packages are installed
       ansible.builtin.apt:
@@ -18,6 +34,13 @@
           - curl
         state: present
         update_cache: true
+
+    - name: Ensure NDR sensor service account exists
+      ansible.builtin.user:
+        name: ndrsensor
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
 
     - name: Ensure NDR sensor runtime directory exists
       ansible.builtin.file:
@@ -58,3 +81,63 @@
         name: pi4-ndr-forwarder
         state: started
         enabled: true
+
+    - name: Ensure Zeek writes JSON logs
+      ansible.builtin.lineinfile:
+        path: "{{ zeek_site_policy }}"
+        line: "@load policy/tuning/json-logs.zeek"
+        state: present
+      notify: Restart zeek
+
+    - name: Add Wazuh apt repository
+      ansible.builtin.deb822_repository:
+        name: wazuh
+        types: [deb]
+        uris: https://packages.wazuh.com/4.x/apt/
+        suites: [stable]
+        components: [main]
+        signed_by: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+
+    - name: Install Wazuh agent
+      ansible.builtin.apt:
+        name: "wazuh-agent={{ wazuh_version }}-1"
+        state: present
+        update_cache: true
+        allow_downgrade: true
+      environment:
+        WAZUH_MANAGER: "{{ wazuh_manager }}"
+        WAZUH_AGENT_NAME: "{{ wazuh_agent_name }}"
+
+    - name: Hold Wazuh agent so it never runs ahead of the manager
+      ansible.builtin.dpkg_selections:
+        name: wazuh-agent
+        selection: hold
+
+    - name: Forward Suricata and Zeek logs to Wazuh
+      ansible.builtin.blockinfile:
+        path: /var/ossec/etc/ossec.conf
+        marker: "<!-- {mark} ANSIBLE MANAGED NDR LOGS -->"
+        insertafter: EOF
+        block: |
+          <ossec_config>
+            <localfile>
+              <log_format>json</log_format>
+              <location>/var/log/suricata/eve.json</location>
+            </localfile>
+            <localfile>
+              <log_format>json</log_format>
+              <location>{{ zeek_log_dir }}/current/notice.log</location>
+            </localfile>
+            <localfile>
+              <log_format>json</log_format>
+              <location>{{ zeek_log_dir }}/current/intel.log</location>
+            </localfile>
+          </ossec_config>
+      notify: Restart wazuh-agent
+
+    - name: Ensure Wazuh agent is active and enabled
+      ansible.builtin.systemd:
+        name: wazuh-agent
+        state: started
+        enabled: true
+        daemon_reload: true

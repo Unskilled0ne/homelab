@@ -1,98 +1,146 @@
 http:
   routers:
+    auth-router:
+      rule: "Host(`auth.lab`)"
+      entryPoints: [websecure]
+      service: auth-service
+      tls: {}
+    auth-outpost-router:
+      rule: 'HostRegexp(`^[a-z0-9-]+\.lab$`) && PathPrefix(`/outpost.goauthentik.io/`)'
+      entryPoints: [websecure]
+      service: auth-service
+      priority: 1000
+      tls: {}
     portal-router:
       rule: "Host(`portal.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: portal-service
+      middlewares: [authentik]
       tls: {}
     grafana-router:
       rule: "Host(`grafana.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: grafana-service
+      middlewares: [authentik]
       tls: {}
     prometheus-router:
       rule: "Host(`prometheus.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: prometheus-service
+      middlewares: [authentik]
+      tls: {}
+    alertmanager-router:
+      rule: "Host(`alertmanager.lab`)"
+      entryPoints: [websecure]
+      service: alertmanager-service
+      middlewares: [authentik]
       tls: {}
     uptime-router:
       rule: "Host(`uptime.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: uptime-service
+      middlewares: [authentik]
       tls: {}
     cadvisor-router:
       rule: "Host(`cadvisor.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: cadvisor-service
+      middlewares: [authentik]
       tls: {}
     ai-router:
       rule: "Host(`ai.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: ai-service
+      middlewares: [authentik]
       tls: {}
     trap-router:
       rule: "Host(`trap.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: trap-service
+      middlewares: [authentik]
       tls: {}
     soc-router:
       rule: "Host(`soc.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: soc-service
+      middlewares: [authentik]
       tls: {}
     dns-router:
       rule: "Host(`dns.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: dns-service
+      middlewares: [authentik]
       tls: {}
     soar-router:
       rule: "Host(`soar.lab`)"
-      entryPoints: ["web", "websecure"]
+      entryPoints: [websecure]
       service: soar-service
+      middlewares: [authentik]
       tls: {}
 
+  middlewares:
+    authentik:
+      forwardAuth:
+        address: http://authentik-server:9000/outpost.goauthentik.io/auth/traefik
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-authentik-username
+          - X-authentik-groups
+          - X-authentik-email
+          - X-authentik-name
+          - X-authentik-uid
+          - X-authentik-jwt
+
   services:
-    soar-service:
+    auth-service:
       loadBalancer:
         servers:
-          - url: "http://aegis-soar:8000"
+          - url: http://authentik-server:9000
     portal-service:
       loadBalancer:
         servers:
-          - url: "http://homepage:3000"
+          - url: http://homepage:3000
     grafana-service:
       loadBalancer:
         servers:
-          - url: "http://grafana:3000"
+          - url: http://grafana:3000
     prometheus-service:
       loadBalancer:
         servers:
-          - url: "http://prometheus:9090"
+          - url: http://prometheus:9090
+    alertmanager-service:
+      loadBalancer:
+        servers:
+          - url: http://alertmanager:9093
     uptime-service:
       loadBalancer:
         servers:
-          - url: "http://uptime-kuma:3001"
+          - url: http://uptime-kuma:3001
     cadvisor-service:
       loadBalancer:
         servers:
-          - url: "http://cadvisor:8080"
+          - url: http://cadvisor:8080
     ai-service:
       loadBalancer:
         servers:
-          - url: "http://open-webui:8080"
+          - url: http://open-webui:8080
     trap-service:
       loadBalancer:
         servers:
-          - url: "http://shadowpot:8080"
+          - url: http://shadowpot:8080
     soc-service:
       loadBalancer:
         serversTransport: insecureTransport
         servers:
-          - url: "https://single-node-wazuh.dashboard-1:5601"
+          - url: https://single-node-wazuh.dashboard-1:5601
     dns-service:
       loadBalancer:
         servers:
-          - url: "http://adguardhome:3000"
+          - url: http://adguardhome:3000
+    soar-service:
+      loadBalancer:
+        servers:
+          - url: http://aegis-soar:8000
 
   serversTransports:
     insecureTransport:

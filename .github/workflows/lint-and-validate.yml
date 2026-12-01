@@ -1,51 +1,119 @@
-name: Validate Homelab Infrastructure
+name: Validate
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 1'
 
-# Enforce least-privilege permissions for GITHUB_TOKEN
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  validate-compose:
-    name: Validate Docker Compose Configurations
+  compose:
+    name: Compose stacks
     runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.images.outputs.images }}
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Validate AI Compose
-        run: docker compose -f docker/ai/docker-compose.yml config
+      - name: Validate stacks
+        run: |
+          docker network create homelab-net
+          for f in docker/*/docker-compose.yml; do
+            dir="$(dirname "$f")"
+            env_args=()
+            [[ -f "$dir/secrets.enc.env" ]] && env_args=(--env-file "$dir/secrets.enc.env")
+            echo "::group::$dir"
+            docker compose -f "$f" "${env_args[@]}" config --quiet
+            echo "::endgroup::"
+          done
+          docker compose -f docker/security/wazuh-docker/single-node/docker-compose.yml \
+            --env-file docker/security/wazuh-docker/.env.example config --quiet
 
-      - name: Validate Monitoring Compose
-        run: docker compose -f docker/monitoring/docker-compose.yml config
+      - name: Validate Prometheus config and rules
+        run: |
+          docker run --rm -v "$PWD/docker/monitoring/prometheus:/etc/prometheus:ro" --entrypoint promtool \
+            prom/prometheus:v3.16.0 check config /etc/prometheus/prometheus.yml
 
-      - name: Validate Services Compose
-        run: docker compose -f docker/services/docker-compose.yml config
+      - name: Validate Alertmanager config
+        run: |
+          docker run --rm -v "$PWD/docker/monitoring/alertmanager:/cfg:ro" --entrypoint amtool \
+            prom/alertmanager:v0.35.1 check-config /cfg/alertmanager.yml
 
-      - name: Validate Security Compose
-        run: docker compose -f docker/security/docker-compose.yml config
+      - name: Validate Alloy config
+        run: |
+          docker run --rm -v "$PWD/docker/monitoring/alloy:/cfg:ro" \
+            grafana/alloy:v1.22.0 fmt /cfg/config.alloy > /dev/null
 
-  ansible-lint:
-    name: Lint Ansible Playbooks
+      - name: Collect images
+        id: images
+        run: |
+          images="$(
+            for f in docker/*/docker-compose.yml docker/security/wazuh-docker/single-node/docker-compose.yml; do
+              dir="$(dirname "$f")"
+              env_file="$dir/secrets.enc.env"
+              [[ -f "$env_file" ]] || env_file="docker/security/wazuh-docker/.env.example"
+              docker compose -f "$f" --env-file "$env_file" config --images
+            done | grep -vE '^(shadowpot|aegis-soar):' | sort -u | jq -R . | jq -sc .
+          )"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  trivy:
+    name: Scan ${{ matrix.image }}
+    needs: compose
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.compose.outputs.images) }}
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          python-version: '3.12'
+          image-ref: ${{ matrix.image }}
+          format: sarif
+          output: trivy.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
 
-      - name: Install Ansible & ansible-lint
-        run: pip install ansible ansible-lint
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy.sarif
+          category: ${{ matrix.image }}
 
-      - name: Syntax check Ansible playbooks
+  shell:
+    name: Shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck scripts/*.sh
+
+  ansible:
+    name: Ansible
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - run: pip install ansible ansible-lint
+
+      - name: Syntax check
         run: |
           ansible-playbook --syntax-check -i ansible/inventory.yml ansible/playbooks/pc-setup.yml
           ansible-playbook --syntax-check -i ansible/inventory.yml ansible/playbooks/pi-setup.yml
+
+      - name: Lint
+        run: ansible-lint ansible/playbooks

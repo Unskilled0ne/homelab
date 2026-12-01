@@ -1,0 +1,12 @@
+[Unit]
+Description=Restic backup of the homelab and project directories
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=unskilledone
+EnvironmentFile=-/home/unskilledone/.config/restic/offsite.env
+ExecStart=/home/unskilledone/homelab/scripts/backup.sh
+Nice=10
+IOSchedulingClass=idle

@@ -1,56 +1,38 @@
-# Zero-Knowledge Secrets Management: SOPS + Age
+# Secrets
 
-This homelab utilizes [SOPS](https://github.com/getsops/sops) backed by modern [Age](https://github.com/FiloSottile/age) asymmetric cryptography to store sensitive secrets directly in Git repository without exposing plaintext credentials.
+Secrets are committed encrypted with [SOPS](https://github.com/getsops/sops) and [age](https://github.com/FiloSottile/age). The recipient is configured in `.sops.yaml`; the private key lives only at `~/.config/sops/age/keys.txt` (mode `600`) and in the restic backup.
 
-## Architecture
+## Layout
 
-- **Private Key**: `~/.config/sops/age/keys.txt` (Mode `600`, kept offsite / on host only, never committed).
-- **Public Recipient**: Configured declaratively in `.sops.yaml`.
-- **Encryption Scope**: Values are encrypted using AES-GCM; YAML/JSON keys and structure remain intact for Git diffs.
+Each stack keeps its encrypted dotenv file next to its compose file:
 
-## Setup & Key Generation
+| File | Keys |
+| --- | --- |
+| `docker/auth/secrets.enc.env` | `PG_PASS`, `AUTHENTIK_SECRET_KEY`, `AUTHENTIK_BOOTSTRAP_PASSWORD` |
+| `docker/monitoring/secrets.enc.env` | `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` |
 
-1. Install `age` and `sops`:
-   ```bash
-   age --version
-   sops --version
-   ```
+Doco-CD mounts the age key as a Docker secret, decrypts these files in its own checkout and passes them to Compose through `env_files` in `.doco-cd.yml`. Plaintext never touches the repository.
 
-2. Generate host keypair (if not present):
-   ```bash
-   mkdir -p ~/.config/sops/age
-   age-keygen -o ~/.config/sops/age/keys.txt
-   chmod 600 ~/.config/sops/age/keys.txt
-   ```
+## Key setup
 
-3. Export the Age recipient key into `.sops.yaml`:
-   ```bash
-   age-keygen -y ~/.config/sops/age/keys.txt
-   ```
-
-## Encrypting Files
-
-To encrypt a plaintext `.env` or YAML file:
 ```bash
-sops --encrypt --in-place secrets.enc.env
-sops --encrypt --in-place secrets.enc.yaml
+mkdir -p ~/.config/sops/age
+age-keygen -o ~/.config/sops/age/keys.txt
+chmod 600 ~/.config/sops/age/keys.txt
+age-keygen -y ~/.config/sops/age/keys.txt   # public recipient for .sops.yaml
 ```
 
-To edit an encrypted file inline using your default `$EDITOR`:
+## Usage
+
 ```bash
-sops secrets.enc.env
+sops edit docker/auth/secrets.enc.env
+
+sops encrypt --input-type dotenv --output-type dotenv \
+  --filename-override docker/monitoring/secrets.enc.env \
+  docker/monitoring/.env > docker/monitoring/secrets.enc.env
+
+sops exec-env docker/monitoring/secrets.enc.env \
+  'docker compose -f docker/monitoring/docker-compose.yml up -d'
 ```
 
-## Decrypting for Deployment
-
-To decrypt to plaintext or export to environment:
-```bash
-# Export variables directly to Docker Compose
-export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
-sops --decrypt secrets.enc.env > .env
-```
-
-Or piped directly into `docker compose`:
-```bash
-sops exec-env secrets.enc.env "docker compose up -d"
-```
+Plaintext `.env` files are git-ignored; `*.enc.env` files are not.

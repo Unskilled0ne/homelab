@@ -1,0 +1,122 @@
+groups:
+  - name: availability
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} is unreachable"
+
+      - alert: PiSensorDown
+        expr: up{job=~"pi4-.*"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pi 4 NDR sensor ({{ $labels.job }}) is down; perimeter monitoring is blind"
+
+      - alert: ContainerUnhealthy
+        expr: homelab_container_health{state="unhealthy"} == 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container {{ $labels.container }} is failing its health check"
+
+      - alert: ContainerNotRunning
+        expr: homelab_container_running == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container {{ $labels.container }} ({{ $labels.project }}) is not running"
+
+      - alert: ContainerHealthExporterStale
+        expr: time() - homelab_container_health_last_run_timestamp_seconds > 300 or absent(homelab_container_health_last_run_timestamp_seconds)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Container health exporter has not run for over 5 minutes
+
+  - name: storage
+    rules:
+      - alert: DiskSpaceLow
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"} < 0.15
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} has {{ $value | humanizePercentage }} free"
+
+      - alert: DiskSpaceCritical
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"} < 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} has {{ $value | humanizePercentage }} free"
+
+      - alert: DiskWillFillIn24h
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}[6h], 24 * 3600) < 0
+            and node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+              / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"} < 0.25
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} is predicted to fill within 24h"
+
+  - name: backups
+    rules:
+      - alert: BackupFailed
+        expr: homelab_backup_last_exit_code != 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Restic backup exited with code {{ $value }}"
+
+      - alert: BackupStale
+        expr: time() - homelab_backup_last_success_timestamp_seconds > 26 * 3600
+        labels:
+          severity: critical
+        annotations:
+          summary: "Last successful backup was {{ $value | humanizeDuration }} ago"
+
+      - alert: BackupMetricsMissing
+        expr: absent(homelab_backup_last_success_timestamp_seconds)
+        for: 26h
+        labels:
+          severity: warning
+        annotations:
+          summary: No restic backup has reported metrics in over 26 hours
+
+      - alert: OffsiteCopyFailed
+        expr: homelab_backup_offsite_last_exit_code != 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Offsite restic copy exited with code {{ $value }}"
+
+  - name: gitops
+    rules:
+      - alert: GitOpsDeploymentFailed
+        expr: increase(doco_cd_deployment_errors_total[30m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Doco-CD deployment failed for {{ $labels.repository }}"
+
+      - alert: GitOpsPollFailing
+        expr: increase(doco_cd_poll_errors_total[30m]) > 3
+        labels:
+          severity: warning
+        annotations:
+          summary: Doco-CD cannot poll the homelab repository

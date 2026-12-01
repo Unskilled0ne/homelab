@@ -1,0 +1,39 @@
+<!-- Zeek must write JSON logs (policy/tuning/json-logs.zeek); Suricata eve.json is covered by the stock 0475 ruleset -->
+<group name="zeek,ids,">
+  <rule id="100200" level="3">
+    <decoded_as>json</decoded_as>
+    <location>notice.log$</location>
+    <field name="note">\.+</field>
+    <description>Zeek notice: $(note)</description>
+  </rule>
+
+  <rule id="100201" level="10">
+    <if_sid>100200</if_sid>
+    <field name="note">^Scan::</field>
+    <description>Zeek: scan detected from $(src)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+  </rule>
+
+  <rule id="100202" level="10">
+    <if_sid>100200</if_sid>
+    <field name="note">^SSH::Password_Guessing</field>
+    <description>Zeek: SSH password guessing from $(src)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <rule id="100203" level="12">
+    <if_sid>100200</if_sid>
+    <field name="note">^Intel::</field>
+    <description>Zeek: threat intel match $(msg)</description>
+  </rule>
+
+  <rule id="100204" level="8">
+    <if_sid>100200</if_sid>
+    <field name="note">^SSL::Invalid_Server_Cert|^SSL::Certificate_Expired</field>
+    <description>Zeek: suspicious TLS certificate $(note)</description>
+  </rule>
+</group>

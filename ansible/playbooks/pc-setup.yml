@@ -34,6 +34,13 @@
         policy: deny
         direction: incoming
 
+    - name: Raise vm.max_map_count for Elasticsearch
+      ansible.posix.sysctl:
+        name: vm.max_map_count
+        value: '262144'
+        sysctl_file: /etc/sysctl.d/90-elasticsearch.conf
+        state: present
+
     - name: Rotate Falco event log read by the Wazuh agent
       ansible.builtin.copy:
         dest: /etc/logrotate.d/falco

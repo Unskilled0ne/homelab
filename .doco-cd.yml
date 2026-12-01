@@ -18,5 +18,6 @@ reconciliation: true
 ---
 name: security
 working_dir: docker/security
+env_files: [secrets.enc.env]
 remove_orphans: true
 reconciliation: true

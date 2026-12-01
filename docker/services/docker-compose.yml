@@ -58,6 +58,7 @@ services:
     environment:
       - DOCKER_API_VERSION=1.45
       - CROWDSEC_BOUNCER_KEY=${CROWDSEC_BOUNCER_KEY:?set CROWDSEC_BOUNCER_KEY}
+      - SOAR_PROXY_SECRET=${SOAR_PROXY_SECRET:?set SOAR_PROXY_SECRET}
     networks:
       - default
       - homelab-net

@@ -14,6 +14,12 @@
         name: wazuh-agent
         state: restarted
 
+    - name: Restart pi4-ndr-forwarder
+      ansible.builtin.systemd:
+        name: pi4-ndr-forwarder
+        state: restarted
+        daemon_reload: true
+
     - name: Restart zeek
       ansible.builtin.systemd:
         name: zeek
@@ -75,6 +81,42 @@
         name: prometheus-node-exporter
         state: started
         enabled: true
+
+    - name: Load encrypted secrets
+      community.sops.load_vars:
+        file: ../secrets.enc.yaml
+
+    - name: Write forwarder token environment file
+      ansible.builtin.copy:
+        dest: /etc/pi4-ndr/forwarder.env
+        owner: root
+        group: root
+        mode: '0600'
+        content: "SOAR_API_TOKEN={{ soar_api_token }}\n"
+      no_log: true
+      notify: Restart pi4-ndr-forwarder
+
+    - name: Point the forwarder auth token at the environment
+      ansible.builtin.replace:
+        path: /etc/pi4-ndr/forwarder.yaml
+        regexp: '^(\s+token:\s*)""\s*$'
+        replace: '\1"${SOAR_API_TOKEN}"'
+      notify: Restart pi4-ndr-forwarder
+
+    - name: Ensure forwarder drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/system/pi4-ndr-forwarder.service.d
+        state: directory
+        mode: '0755'
+
+    - name: Load the token file into the forwarder service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/pi4-ndr-forwarder.service.d/token.conf
+        mode: '0644'
+        content: |
+          [Service]
+          EnvironmentFile=/etc/pi4-ndr/forwarder.env
+      notify: Restart pi4-ndr-forwarder
 
     - name: Ensure Pi NDR Forwarder service is active and enabled
       ansible.builtin.systemd:

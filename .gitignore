@@ -45,4 +45,5 @@ Thumbs.db
 
 # Wazuh certs & local runtime
 *wazuh_indexer_ssl_certs/
+docker/security/wazuh-docker/single-node/config/wazuh_integrations/secrets/
 *wazuh-indexer-data/

@@ -1,0 +1,96 @@
+- list: homelab_user_mgmt_binaries
+  items: [useradd, adduser, usermod, userdel, groupadd, groupmod, chpasswd, newusers]
+
+- list: homelab_shell_binaries
+  items: [sh, bash, dash, zsh, ash, ksh]
+
+- macro: homelab_cron_path
+  condition: >
+    (fd.name startswith /etc/cron.d/ or fd.name = /etc/crontab
+     or fd.name startswith /etc/cron.hourly/ or fd.name startswith /etc/cron.daily/
+     or fd.name startswith /etc/cron.weekly/ or fd.name startswith /etc/cron.monthly/
+     or fd.name startswith /var/spool/cron/)
+
+- macro: homelab_staging_dir
+  condition: (fd.name startswith /tmp/ or fd.name startswith /var/tmp/ or fd.name startswith /dev/shm/)
+
+- rule: Homelab Cron Persistence
+  desc: A process wrote to a system or user crontab location
+  condition: open_write and container and homelab_cron_path and not proc.name in (cron, crond, anacron)
+  output: >
+    Cron entry written (file=%fd.name process=%proc.name cmdline=%proc.cmdline user=%user.name
+    container=%container.name image=%container.image.repository)
+  priority: WARNING
+  tags: [homelab, mitre_persistence, T1053.003]
+
+- rule: Homelab Local Account Created Or Modified
+  desc: A user or group management binary ran inside a container
+  condition: spawned_process and container and proc.name in (homelab_user_mgmt_binaries)
+  output: >
+    Account management binary executed (process=%proc.name cmdline=%proc.cmdline user=%user.name
+    parent=%proc.pname container=%container.name image=%container.image.repository)
+  priority: WARNING
+  tags: [homelab, mitre_persistence, T1136.001]
+
+- rule: Homelab Setuid Or Setgid Bit Set
+  desc: A file was given the setuid or setgid bit
+  condition: >
+    evt.type in (chmod, fchmod, fchmodat) and container
+    and (evt.arg.mode contains S_ISUID or evt.arg.mode contains S_ISGID)
+  output: >
+    Setuid/setgid bit set (file=%evt.arg.filename mode=%evt.arg.mode process=%proc.name
+    cmdline=%proc.cmdline container=%container.name)
+  priority: WARNING
+  tags: [homelab, mitre_privilege_escalation, T1548.001]
+
+- rule: Homelab File Capabilities Granted
+  desc: setcap granted Linux capabilities to a binary
+  condition: spawned_process and container and proc.name = setcap
+  output: >
+    File capabilities granted (cmdline=%proc.cmdline user=%user.name container=%container.name)
+  priority: WARNING
+  tags: [homelab, mitre_privilege_escalation, T1548.001]
+
+- rule: Homelab Shell History Tampering
+  desc: A shell history file was deleted, truncated or redirected
+  condition: >
+    container and (
+      (evt.type in (unlink, unlinkat) and (evt.arg.name endswith _history or evt.arg.path endswith _history))
+      or (open_write and fd.name endswith _history and evt.arg.flags contains O_TRUNC)
+      or (evt.type in (symlink, symlinkat) and evt.arg.linkpath endswith _history))
+  output: >
+    Shell history tampered (event=%evt.type file=%fd.name process=%proc.name cmdline=%proc.cmdline
+    container=%container.name)
+  priority: WARNING
+  tags: [homelab, mitre_defense_evasion, T1070.003]
+
+- rule: Homelab Base64 Decode
+  desc: base64 was used to decode data, a common way to stage obfuscated payloads
+  condition: >
+    spawned_process and container and proc.name = base64
+    and (proc.args contains "-d" or proc.args contains "--decode")
+  output: >
+    Base64 decode executed (cmdline=%proc.cmdline parent=%proc.pname gparent=%proc.aname[2]
+    container=%container.name)
+  priority: NOTICE
+  tags: [homelab, mitre_defense_evasion, T1140]
+
+- rule: Homelab Obfuscated Shell Execution
+  desc: A shell was launched with an inline script that evaluates decoded or variable-built commands
+  condition: >
+    spawned_process and container and proc.name in (homelab_shell_binaries)
+    and proc.args contains "-c" and (proc.cmdline contains "base64" or proc.cmdline contains "eval")
+  output: >
+    Obfuscated shell command (cmdline=%proc.cmdline parent=%proc.pname container=%container.name)
+  priority: WARNING
+  tags: [homelab, mitre_execution, T1059.004]
+
+- rule: Homelab Hidden File In Staging Directory
+  desc: A dot-file was created inside a hidden directory under a world-writable path
+  condition: >
+    open_write and container and homelab_staging_dir
+    and evt.arg.flags contains O_CREAT and fd.directory contains "/." and fd.filename startswith "."
+  output: >
+    Hidden file created (file=%fd.name process=%proc.name cmdline=%proc.cmdline container=%container.name)
+  priority: NOTICE
+  tags: [homelab, mitre_defense_evasion, T1564.001]

@@ -1,0 +1,84 @@
+- name: Cron persistence in range target
+  location: /host/var/log/falco/events.json
+  expect_rule: 100310
+  expect_level: 10
+  log: '{"hostname":"archlinux","output":"Homelab Cron Persistence (test)","output_fields":{"fd.name":"/etc/cron.d/persistevil","proc.name":"sh","container.name":"range-target"},"priority":"Warning","rule":"Homelab Cron Persistence","source":"syscall","tags":["T1053.003","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Local account creation
+  location: /host/var/log/falco/events.json
+  expect_rule: 100311
+  expect_level: 10
+  log: '{"hostname":"archlinux","output":"Homelab Local Account Created Or Modified (test)","output_fields":{"proc.cmdline":"useradd -M -N -r -s /bin/bash -c evil_account evil_user","container.name":"range-target"},"priority":"Warning","rule":"Homelab Local Account Created Or Modified","source":"syscall","tags":["T1136.001","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Setuid bit
+  location: /host/var/log/falco/events.json
+  expect_rule: 100312
+  expect_level: 10
+  log: '{"hostname":"archlinux","output":"Homelab Setuid Or Setgid Bit Set (test)","output_fields":{"evt.arg.filename":"/tmp/evilBinary","evt.arg.mode":"S_ISUID|S_IRWXU","container.name":"range-target"},"priority":"Warning","rule":"Homelab Setuid Or Setgid Bit Set","source":"syscall","tags":["T1548.001","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: File capabilities
+  location: /host/var/log/falco/events.json
+  expect_rule: 100313
+  expect_level: 10
+  log: '{"hostname":"archlinux","output":"Homelab File Capabilities Granted (test)","output_fields":{"proc.cmdline":"setcap cap_setuid=ep /tmp/cap","container.name":"range-target"},"priority":"Warning","rule":"Homelab File Capabilities Granted","source":"syscall","tags":["T1548.001","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Bash history deleted
+  location: /host/var/log/falco/events.json
+  expect_rule: 100314
+  expect_level: 10
+  log: '{"hostname":"archlinux","output":"Homelab Shell History Tampering (test)","output_fields":{"fd.name":"/root/.bash_history","proc.name":"rm","container.name":"range-target"},"priority":"Warning","rule":"Homelab Shell History Tampering","source":"syscall","tags":["T1070.003","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Base64 decode
+  location: /host/var/log/falco/events.json
+  expect_rule: 100315
+  expect_level: 6
+  log: '{"hostname":"archlinux","output":"Homelab Base64 Decode (test)","output_fields":{"proc.cmdline":"base64 -d /tmp/encoded.dat","container.name":"range-target"},"priority":"Notice","rule":"Homelab Base64 Decode","source":"syscall","tags":["T1140","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Obfuscated shell
+  location: /host/var/log/falco/events.json
+  expect_rule: 100316
+  expect_level: 10
+  log: '{"hostname":"archlinux","output":"Homelab Obfuscated Shell Execution (test)","output_fields":{"proc.cmdline":"sh -c eval $(echo ZWNobyBoaQ== | base64 -d)","container.name":"range-target"},"priority":"Warning","rule":"Homelab Obfuscated Shell Execution","source":"syscall","tags":["T1059.004","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Hidden file
+  location: /host/var/log/falco/events.json
+  expect_rule: 100317
+  expect_level: 6
+  log: '{"hostname":"archlinux","output":"Homelab Hidden File In Staging Directory (test)","output_fields":{"fd.name":"/var/tmp/.hidden-directory/.hidden-file","container.name":"range-target"},"priority":"Notice","rule":"Homelab Hidden File In Staging Directory","source":"syscall","tags":["T1564.001","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Shadow read
+  location: /host/var/log/falco/events.json
+  expect_rule: 100320
+  expect_level: 10
+  log: '{"hostname":"archlinux","output":"Read sensitive file untrusted (test)","output_fields":{"fd.name":"/etc/shadow","proc.name":"cat","container.name":"range-target"},"priority":"Warning","rule":"Read sensitive file untrusted","source":"syscall","tags":["T1555","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Private key search
+  location: /host/var/log/falco/events.json
+  expect_rule: 100321
+  expect_level: 10
+  log: '{"hostname":"archlinux","output":"Search Private Keys or Passwords (test)","output_fields":{"proc.cmdline":"find / -name id_rsa","container.name":"range-target"},"priority":"Warning","rule":"Search Private Keys or Passwords","source":"syscall","tags":["T1552.001","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Dropped binary
+  location: /host/var/log/falco/events.json
+  expect_rule: 100322
+  expect_level: 12
+  log: '{"hostname":"archlinux","output":"Drop and execute new binary in container (test)","output_fields":{"proc.exepath":"/tmp/payload","container.name":"range-target"},"priority":"Critical","rule":"Drop and execute new binary in container","source":"syscall","tags":["T1105","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Execution from shm
+  location: /host/var/log/falco/events.json
+  expect_rule: 100325
+  expect_level: 12
+  log: '{"hostname":"archlinux","output":"Execution from /dev/shm (test)","output_fields":{"proc.exepath":"/dev/shm/x","container.name":"range-target"},"priority":"Warning","rule":"Execution from /dev/shm","source":"syscall","tags":["T1059.004","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Unmapped Falco rule falls back to severity
+  location: /host/var/log/falco/events.json
+  expect_rule: 100301
+  expect_level: 5
+  log: '{"hostname":"archlinux","output":"Terminal shell in container (test)","output_fields":{"proc.cmdline":"bash","container.name":"range-target"},"priority":"Notice","rule":"Terminal shell in container","source":"syscall","tags":["T1059","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+
+- name: Unmapped critical Falco rule
+  location: /host/var/log/falco/events.json
+  expect_rule: 100326
+  expect_level: 12
+  log: '{"hostname":"archlinux","output":"Fileless execution via memfd_create (test)","output_fields":{"proc.exepath":"memfd:x","container.name":"range-target"},"priority":"Critical","rule":"Fileless execution via memfd_create","source":"syscall","tags":["T1620","homelab"],"time":"2026-12-01T00:00:00.000000000Z"}'
+

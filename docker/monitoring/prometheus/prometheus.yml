@@ -35,6 +35,10 @@ scrape_configs:
     static_configs:
       - targets: ['authentik-server:9300']
 
+  - job_name: falco
+    static_configs:
+      - targets: ['falco:8765']
+
   - job_name: doco-cd
     static_configs:
       - targets: ['doco-cd:9120']

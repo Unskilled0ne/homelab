@@ -19,6 +19,7 @@
           - whois
           - traceroute
           - mtr
+          - logrotate
         state: present
 
     - name: Ensure docker service is running
@@ -32,3 +33,19 @@
         state: enabled
         policy: deny
         direction: incoming
+
+    - name: Rotate Falco event log read by the Wazuh agent
+      ansible.builtin.copy:
+        dest: /etc/logrotate.d/falco
+        mode: '0644'
+        content: |
+          /var/log/falco/events.json {
+              daily
+              rotate 7
+              maxsize 200M
+              missingok
+              notifempty
+              compress
+              delaycompress
+              copytruncate
+          }

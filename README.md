@@ -60,6 +60,7 @@ homelab/
 │   ├── ai/            Ollama + Open WebUI (GPU, started manually)
 │   ├── auth/          Authentik + PostgreSQL, blueprints for forward auth and MFA
 │   ├── gitops/        Doco-CD
+│   ├── intel/         OpenCTI threat intelligence + ShadowPot connector (started manually)
 │   ├── monitoring/    Prometheus, Alertmanager, Grafana, Loki, Alloy, node-exporter, cAdvisor, Uptime Kuma
 │   ├── range/         Isolated Atomic Red Team target and the pinned test selection
 │   ├── security/      Falco (eBPF), Aegis-SOAR, ShadowPot, Wazuh single-node + workstation agent (wazuh-docker/)
@@ -68,6 +69,7 @@ homelab/
 ├── detections/        Replayable test cases for every custom Wazuh rule
 ├── reports/coverage/  ATT&CK coverage results, one directory per range run
 ├── scripts/           Backups, health exporter, detection tests, range coverage runner
+├── tailscale/         Tailnet access policy, applied from CI
 ├── systemd/           Host units for backups and the container health exporter
 └── docs/              Secrets handling
 ```
@@ -166,6 +168,8 @@ python3 -I scripts/test_detections.py
 
 High-severity Wazuh alerts (level 10+, which includes every ATT&CK-mapped Falco and Zeek detection) are forwarded by the `custom-aegis-soar` integration to Aegis-SOAR's `/api/v1/alerts/wazuh` endpoint for LLM triage and the containment approval gate. Delivery attempts are logged to `/var/ossec/logs/integrations.log` in the manager.
 
+Aegis-SOAR requires a bearer token per client on every API route and fails closed without one. Wazuh reads its token from `config/wazuh_integrations/secrets/token` (git-ignored), the Pi forwarder from `/etc/pi4-ndr/forwarder.env` written by Ansible from `ansible/secrets.enc.yaml`, and browser traffic through `soar.lab` carries a proxy secret that Traefik injects only after CrowdSec and Authentik have passed the request.
+
 CrowdSec reads Traefik access logs through the socket proxy and ShadowPot's event log. Any public IP that touches the honeypot trips `homelab/shadowpot-touch` and is banned from every `*.lab` service by the Traefik bouncer, which runs before Authentik. ShadowPot itself is never blocked, so attackers keep feeding it. Private ranges are whitelisted. Enrol the instance in the CrowdSec console to share signals and receive the community blocklist:
 
 ```bash
@@ -197,6 +201,40 @@ The coverage ratio and per-test scores are exported to Prometheus, which alerts 
 ```bash
 cp systemd/user/range-coverage.* ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now range-coverage.timer
+```
+
+## Threat intelligence
+
+`docker/intel/` runs OpenCTI with the MITRE ATT&CK and OpenCTI datasets, STIX import/export, and a custom ShadowPot connector. Every five minutes the connector reads new honeypot events, aggregates them per public source IP and publishes an IPv4/IPv6 observable plus a STIX indicator labelled with the ATT&CK techniques the attacker used. IDs are deterministic, so re-imports update instead of duplicating.
+
+OpenCTI needs roughly 8 GB of RAM and is not deployed by Doco-CD:
+
+```bash
+sudo sysctl -w vm.max_map_count=262144   # persisted by pc-setup.yml
+sops exec-env docker/intel/secrets.enc.env 'docker compose -f docker/intel/docker-compose.yml up -d --build'
+```
+
+It is served at `https://cti.lab` behind CrowdSec and Authentik. The admin login is in the encrypted env file.
+
+## Zero-trust networking
+
+`tailscale/policy.hujson` defines the tailnet as code: the workstation is `tag:server`, the Pi is `tag:sensor`, and grants allow only the flows the lab needs (sensor to SOAR and Wazuh, server to the Pi's exporters and SSH, your devices to HTTPS and SSH). Tailscale SSH requires re-authentication (`check`). Embedded tests assert both allowed and denied flows; Tailscale rejects any policy whose tests fail.
+
+The `Tailscale policy` workflow tests the policy on pull requests and applies it on `main` once these repository secrets exist: `TS_OAUTH_ID`, `TS_OAUTH_SECRET` (an OAuth client with the `policy_file` scope) and `TS_TAILNET`. Tag the nodes before adding the secrets, or untagged devices lose access:
+
+```bash
+sudo tailscale set --advertise-tags=tag:server            # workstation
+ssh scaleless sudo tailscale set --advertise-tags=tag:sensor
+```
+
+## Supply chain
+
+`aegis-soar` and `shadowpot` publish images to GHCR from their own CI with a BuildKit SBOM, SLSA provenance, a keyless cosign signature and a GitHub build attestation. Verify before switching the security stack from local builds:
+
+```bash
+cosign verify ghcr.io/unskilled0ne/aegis-soar:latest \
+  --certificate-identity-regexp '^https://github.com/Unskilled0ne/aegis-soar/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
 ## Local AI

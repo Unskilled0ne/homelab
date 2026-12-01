@@ -1,0 +1,51 @@
+{
+  "tagOwners": {
+    "tag:server": ["autogroup:admin"],
+    "tag:sensor": ["autogroup:admin"]
+  },
+
+  "grants": [
+    {
+      "src": ["autogroup:member"],
+      "dst": ["tag:server"],
+      "ip": ["tcp:443", "tcp:22"]
+    },
+    {
+      "src": ["autogroup:member"],
+      "dst": ["tag:sensor"],
+      "ip": ["tcp:22", "tcp:80"]
+    },
+    {
+      "src": ["tag:sensor"],
+      "dst": ["tag:server"],
+      "ip": ["tcp:8000", "tcp:1514", "tcp:1515"]
+    },
+    {
+      "src": ["tag:server"],
+      "dst": ["tag:sensor"],
+      "ip": ["tcp:22", "tcp:9100", "tcp:9105"]
+    }
+  ],
+
+  "ssh": [
+    {
+      "action": "check",
+      "src": ["autogroup:member"],
+      "dst": ["tag:server", "tag:sensor"],
+      "users": ["autogroup:nonroot", "root"]
+    }
+  ],
+
+  "tests": [
+    {
+      "src": "tag:sensor",
+      "accept": ["tag:server:8000", "tag:server:1514", "tag:server:1515"],
+      "deny": ["tag:server:22", "tag:server:443", "tag:server:9090", "tag:server:2375"]
+    },
+    {
+      "src": "tag:server",
+      "accept": ["tag:sensor:9100", "tag:sensor:9105", "tag:sensor:22"],
+      "deny": ["tag:sensor:80", "tag:sensor:8000"]
+    }
+  ]
+}

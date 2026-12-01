@@ -72,11 +72,17 @@ http:
       service: dns-service
       middlewares: [crowdsec, authentik]
       tls: {}
+    cti-router:
+      rule: "Host(`cti.lab`)"
+      entryPoints: [websecure]
+      service: cti-service
+      middlewares: [crowdsec, authentik]
+      tls: {}
     soar-router:
       rule: "Host(`soar.lab`)"
       entryPoints: [websecure]
       service: soar-service
-      middlewares: [crowdsec, authentik]
+      middlewares: [crowdsec, authentik, soar-proxy-secret]
       tls: {}
 
   middlewares:
@@ -89,6 +95,10 @@ http:
           crowdsecLapiScheme: http
           crowdsecLapiHost: crowdsec:8080
           crowdsecLapiKey: '{{ env "CROWDSEC_BOUNCER_KEY" }}'
+    soar-proxy-secret:
+      headers:
+        customRequestHeaders:
+          X-Soar-Proxy-Secret: '{{ env "SOAR_PROXY_SECRET" }}'
     authentik:
       forwardAuth:
         address: http://authentik-server:9000/outpost.goauthentik.io/auth/traefik
@@ -103,6 +113,10 @@ http:
           - X-authentik-jwt
 
   services:
+    cti-service:
+      loadBalancer:
+        servers:
+          - url: http://opencti:8080
     auth-service:
       loadBalancer:
         servers:

@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 
 LOG_FILE = "/var/ossec/logs/integrations.log"
+TOKEN_FILE = "/var/ossec/etc/aegis-soar/token"
 RETRIES = 3
 
 
@@ -36,6 +37,12 @@ def main(argv):
         log(f"expected <alert_file> <api_key> <hook_url>, got {len(argv) - 1} args")
         return 2
     alert_file, api_key, hook_url = argv[1], argv[2], argv[3]
+    if not api_key:
+        try:
+            with open(TOKEN_FILE, encoding="utf-8") as handle:
+                api_key = handle.read().strip()
+        except OSError:
+            log(f"no api_key argument and {TOKEN_FILE} unreadable; sending unauthenticated")
 
     with open(alert_file, encoding="utf-8") as handle:
         alert = json.load(handle)

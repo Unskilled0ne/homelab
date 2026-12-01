@@ -101,7 +101,7 @@ jobs:
         with:
           python-version: '3.13'
 
-      - run: pip install pyyaml ruff
+      - run: pip install pyyaml==6.0.3 ruff==0.17.6
 
       - name: Lint Python
         run: ruff check scripts docker/monitoring/herald docker/intel/connectors/shadowpot docker/security/wazuh-docker/single-node/config/wazuh_integrations/custom-aegis-soar.py

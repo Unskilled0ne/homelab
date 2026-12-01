@@ -18,7 +18,7 @@ SOCKET = "/var/ossec/queue/sockets/logtest"
 
 
 def docker(*args, **kwargs):
-    return subprocess.run(["docker", *args], text=True, capture_output=True, **kwargs)
+    return subprocess.run(["docker", *args], check=False, text=True, capture_output=True, **kwargs)
 
 
 def start_manager():

@@ -221,6 +221,30 @@ entries:
     identifiers:
       managed: goauthentik.io/outposts/embedded
     attrs:
+      config:
+        authentik_host: https://auth.lab
+        authentik_host_browser: ""
+        authentik_host_insecure: false
+        log_level: info
+        refresh_interval: minutes=5
+        object_naming_template: ak-outpost-%(name)s
+        docker_map_ports: true
+        docker_labels: null
+        docker_network: null
+        container_image: null
+        kubernetes_replicas: 1
+        kubernetes_namespace: default
+        kubernetes_service_type: ClusterIP
+        kubernetes_disabled_components: []
+        kubernetes_image_pull_secrets: []
+        kubernetes_ingress_annotations: {}
+        kubernetes_ingress_secret_name: authentik-outpost-tls
+        kubernetes_ingress_class_name: null
+        kubernetes_ingress_path_type: null
+        kubernetes_httproute_annotations: {}
+        kubernetes_httproute_parent_refs: []
+        kubernetes_json_patches: null
+        kubernetes_disable_x509_strict: false
       providers:
         - !KeyOf provider-portal
         - !KeyOf provider-grafana

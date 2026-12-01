@@ -249,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
                 outbox.put_nowait(message)
             except queue.Full:
                 log.error("outbox full, dropping %s message", message[0])
-        self.reply(202, f"{len(messages)} queued\n")
+        self.reply(200, f"{len(messages)} queued\n")
 
     def log_message(self, fmt, *args):
         log.debug(fmt, *args)

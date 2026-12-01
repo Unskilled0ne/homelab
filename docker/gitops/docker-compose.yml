@@ -13,6 +13,9 @@ services:
         - url: https://github.com/Unskilled0ne/homelab.git
           reference: main
           interval: 2m
+      APPRISE_API_URL: http://herald:8080/notify
+      APPRISE_NOTIFY_URLS: herald://andre-of-astora
+      APPRISE_NOTIFY_LEVEL: success
     secrets:
       - sops_age_key
     volumes:

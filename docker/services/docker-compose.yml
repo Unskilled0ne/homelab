@@ -77,6 +77,8 @@ services:
       - ./crowdsec/acquis.yaml:/etc/crowdsec/acquis.yaml:ro
       - ./crowdsec/parsers/shadowpot-logs.yaml:/etc/crowdsec/parsers/s01-parse/shadowpot-logs.yaml:ro
       - ./crowdsec/scenarios/shadowpot-touch.yaml:/etc/crowdsec/scenarios/shadowpot-touch.yaml:ro
+      - ./crowdsec/profiles.yaml:/etc/crowdsec/profiles.yaml:ro
+      - ./crowdsec/notifications/http.yaml:/etc/crowdsec/notifications/http.yaml:ro
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/logs:/var/log/shadowpot:ro
       - crowdsec-data:/var/lib/crowdsec/data
       - crowdsec-config:/etc/crowdsec

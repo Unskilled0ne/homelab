@@ -14,6 +14,7 @@ groups:
         for: 5m
         labels:
           severity: critical
+          channel: sentinels-of-anor-londo
         annotations:
           summary: "Pi 4 NDR sensor ({{ $labels.job }}) is down; perimeter monitoring is blind"
 
@@ -80,6 +81,7 @@ groups:
         expr: homelab_backup_last_exit_code != 0
         labels:
           severity: critical
+          channel: estus-flask
         annotations:
           summary: "Restic backup exited with code {{ $value }}"
 
@@ -87,6 +89,7 @@ groups:
         expr: time() - homelab_backup_last_success_timestamp_seconds > 26 * 3600
         labels:
           severity: critical
+          channel: estus-flask
         annotations:
           summary: "Last successful backup was {{ $value | humanizeDuration }} ago"
 
@@ -95,6 +98,7 @@ groups:
         for: 26h
         labels:
           severity: warning
+          channel: estus-flask
         annotations:
           summary: No restic backup has reported metrics in over 26 hours
 
@@ -102,6 +106,7 @@ groups:
         expr: homelab_backup_offsite_last_exit_code != 0
         labels:
           severity: warning
+          channel: estus-flask
         annotations:
           summary: "Offsite restic copy exited with code {{ $value }}"
 
@@ -111,6 +116,7 @@ groups:
         expr: increase(doco_cd_deployment_errors_total[30m]) > 0
         labels:
           severity: critical
+          channel: andre-of-astora
         annotations:
           summary: "Doco-CD deployment failed for {{ $labels.repository }}"
 
@@ -118,6 +124,7 @@ groups:
         expr: increase(doco_cd_poll_errors_total[30m]) > 3
         labels:
           severity: warning
+          channel: andre-of-astora
         annotations:
           summary: Doco-CD cannot poll the homelab repository
 
@@ -127,6 +134,7 @@ groups:
         expr: homelab_detection_coverage_ratio < 0.70
         labels:
           severity: warning
+          channel: oolacile-arena
         annotations:
           summary: "Detection coverage fell to {{ $value | humanizePercentage }}"
 
@@ -134,6 +142,7 @@ groups:
         expr: homelab_detection_test_score < 1 and homelab_detection_test_score offset 8d == 1
         labels:
           severity: warning
+          channel: oolacile-arena
         annotations:
           summary: "{{ $labels.technique }} ({{ $labels.guid }}) is no longer fully detected"
 
@@ -141,6 +150,7 @@ groups:
         expr: time() - homelab_detection_last_run_timestamp_seconds > 8 * 86400
         labels:
           severity: warning
+          channel: oolacile-arena
         annotations:
           summary: The weekly detection coverage run has not completed in over 8 days
 
@@ -149,5 +159,6 @@ groups:
         for: 10m
         labels:
           severity: warning
+          channel: dark-spirit-invaded
         annotations:
           summary: Falco is dropping kernel events; detections may be missed

@@ -4,6 +4,7 @@ set -euo pipefail
 export RESTIC_REPOSITORY="${RESTIC_REPOSITORY:-${RESTIC_REPO:-/mnt/data/backups}}"
 export RESTIC_PASSWORD_FILE="${RESTIC_PASSWORD_FILE:-$HOME/.config/restic/password}"
 HEALTHCHECK_URL="${HEALTHCHECK_URL:-}"
+HERALD_URL="${HERALD_URL:-http://127.0.0.1:9095/event}"
 TEXTFILE_DIR="${HOMELAB_STATE:-$HOME/.local/state/homelab}/textfile"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -51,9 +52,26 @@ write_metrics() {
     mv -f "$tmp" "$prom"
 }
 
+notify_herald() {
+    local rc="$1" title level=success
+    if [[ "$rc" -eq 0 ]]; then
+        title="Estus flask refilled"
+    else
+        title="The flask is empty: backup failed (exit ${rc})"
+        level=failure
+    fi
+    [[ -n "$offsite_rc" && "$offsite_rc" -ne 0 ]] && { title+=", offsite copy failed"; level=failure; }
+    jq -nc --arg title "$title" --arg level "$level" --arg host "$(hostname)" \
+        --arg duration "$(( $(date +%s) - started_at ))s" --arg offsite "${offsite_rc:-not configured}" \
+        '{channel: "estus-flask", title: $title, level: $level,
+          fields: {Host: $host, Duration: $duration, Offsite: $offsite}}' \
+        | curl -fsS -m 10 -o /dev/null -H 'Content-Type: application/json' --data-binary @- "$HERALD_URL" || true
+}
+
 on_exit() {
     local rc=$?
     write_metrics "$rc" || true
+    notify_herald "$rc"
     if [[ "$rc" -eq 0 ]]; then ping_healthcheck; else ping_healthcheck fail; fi
 }
 

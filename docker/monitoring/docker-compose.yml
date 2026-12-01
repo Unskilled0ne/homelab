@@ -39,6 +39,29 @@ services:
       - default
       - homelab-net
 
+  herald:
+    image: python:3.13-slim
+    container_name: herald
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["python", "-u", "/app/herald.py"]
+    ports:
+      - "127.0.0.1:9095:8080"
+    volumes:
+      - ./herald/herald.py:/app/herald.py:ro
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/discord:/run/herald:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - default
+      - homelab-net
+
   alertmanager:
     image: prom/alertmanager:v0.35.1
     container_name: alertmanager
@@ -47,7 +70,6 @@ services:
       - "127.0.0.1:9093:9093"
     volumes:
       - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/alertmanager:/etc/alertmanager/secrets:ro
       - alertmanager-data:/alertmanager
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml

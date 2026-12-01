@@ -4,6 +4,7 @@ import datetime as dt
 import ipaddress
 import json
 import os
+import urllib.request
 
 import stix2
 from pycti import Identity, Indicator, OpenCTIConnectorHelper, StixCoreRelationship
@@ -84,12 +85,29 @@ def build_objects(sources, score):
     return objects
 
 
+def soapstone_message(sources):
+    """Summarise newly imported attackers for the #orange-soapstone channel."""
+    ranked = sorted(sources.items(), key=lambda item: item[1]["events"], reverse=True)
+    lines = [
+        f"`{ip}` {entry['country'] or '??'}: {entry['events']} events"
+        + (f", {', '.join(sorted(entry['techniques']))}" if entry["techniques"] else "")
+        for ip, entry in ranked[:15]
+    ]
+    return {
+        "channel": "orange-soapstone",
+        "title": f"Be wary of {len(sources)} new attacker{'s' if len(sources) != 1 else ''}",
+        "description": "\n".join(lines),
+        "fields": {"Score": os.environ.get("SHADOWPOT_SCORE", "60"), "Source": "ShadowPot to OpenCTI"},
+    }
+
+
 class ShadowPotConnector:
     def __init__(self):
         self.helper = OpenCTIConnectorHelper({})
         self.log_path = os.environ.get("SHADOWPOT_LOG", "/var/log/shadowpot/shadowpot.json")
         self.interval = int(os.environ.get("SHADOWPOT_INTERVAL", "300"))
         self.score = int(os.environ.get("SHADOWPOT_SCORE", "60"))
+        self.herald_url = os.environ.get("HERALD_URL", "")
 
     def read_new_lines(self, offset):
         with open(self.log_path, encoding="utf-8") as handle:
@@ -115,7 +133,20 @@ class ShadowPotConnector:
             bundle = stix2.Bundle(objects=build_objects(sources, self.score), allow_custom=True)
             self.helper.send_stix2_bundle(bundle.serialize(), work_id=work_id, cleanup_inconsistent_bundle=True)
             self.helper.api.work.to_processed(work_id, f"{len(sources)} attacker IPs from {len(lines)} events")
+            self.announce(sources)
         self.helper.set_state({"offset": offset})
+
+    def announce(self, sources):
+        if not self.herald_url:
+            return
+        request = urllib.request.Request(
+            self.herald_url, data=json.dumps(soapstone_message(sources)).encode(),
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+        try:
+            urllib.request.urlopen(request, timeout=10).close()
+        except OSError as error:
+            self.helper.connector_logger.warning(f"herald unreachable: {error}")
 
     def run(self):
         self.helper.schedule_process(message_callback=self.process, duration_period=self.interval)

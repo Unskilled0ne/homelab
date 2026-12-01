@@ -194,8 +194,12 @@ services:
       - SHADOWPOT_LOG=/var/log/shadowpot/shadowpot.json
       - SHADOWPOT_INTERVAL=300
       - SHADOWPOT_SCORE=60
+      - HERALD_URL=http://herald:8080/event
     volumes:
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/logs:/var/log/shadowpot:ro
+    networks:
+      - default
+      - homelab-net
 
 networks:
   default:

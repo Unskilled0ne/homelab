@@ -1,0 +1,13 @@
+<group name="suricata,ids,">
+  <rule id="100210" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.severity">^1$</field>
+    <description>Suricata high severity: $(alert.signature)</description>
+  </rule>
+
+  <rule id="100211" level="7">
+    <if_sid>86601</if_sid>
+    <field name="alert.severity">^2$</field>
+    <description>Suricata medium severity: $(alert.signature)</description>
+  </rule>
+</group>

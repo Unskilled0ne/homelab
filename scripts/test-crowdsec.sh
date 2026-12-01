@@ -14,6 +14,8 @@ docker run -d --name "$NAME" \
     -e COLLECTIONS="crowdsecurity/traefik crowdsecurity/linux crowdsecurity/http-cve crowdsecurity/whitelist-good-actors" \
     -v "${CS}/parsers/shadowpot-logs.yaml:/etc/crowdsec/parsers/s01-parse/shadowpot-logs.yaml:ro" \
     -v "${CS}/scenarios/shadowpot-touch.yaml:/etc/crowdsec/scenarios/shadowpot-touch.yaml:ro" \
+    -v "${CS}/profiles.yaml:/etc/crowdsec/profiles.yaml:ro" \
+    -v "${CS}/notifications/http.yaml:/etc/crowdsec/notifications/http.yaml:ro" \
     -v "${FIXTURES}:/fixtures:ro" \
     crowdsecurity/crowdsec:v1.8.2 >/dev/null
 

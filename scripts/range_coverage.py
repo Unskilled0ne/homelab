@@ -22,6 +22,7 @@ TEXTFILE = pathlib.Path(os.environ.get("HOMELAB_STATE", pathlib.Path.home() / ".
 ART_RAW = "https://raw.githubusercontent.com/redcanaryco/atomic-red-team/{commit}/atomics/{t}/{t}.yaml"
 WAZUH_MANAGER = "single-node-wazuh.manager-1"
 SCORES = {"detected": 100, "alerted": 50, "missed": 0, "error": 0}
+HERALD_URL = os.environ.get("HERALD_URL", "http://127.0.0.1:9095/event")
 
 
 def docker(*args, **kwargs):
@@ -215,6 +216,24 @@ def write_metrics(results, ratio):
     tmp.replace(TEXTFILE / "detection.prom")
 
 
+def herald(results, ratio, stamp):
+    counts = {v: sum(r["verdict"] == v for r in results) for v in SCORES}
+    missed = [f"{r['technique']} {r['name']}" for r in results if r["verdict"] in ("missed", "error")]
+    event = {
+        "channel": "oolacile-arena",
+        "title": f"Arena trial {stamp}: {ratio:.0%} coverage",
+        "description": "\n".join(missed[:15]) or "Every technique was detected.",
+        "fields": {verdict: count for verdict, count in counts.items()},
+        "level": "failure" if missed else "success",
+    }
+    request = urllib.request.Request(HERALD_URL, data=json.dumps(event).encode(), method="POST",
+                                     headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(request, timeout=10).close()
+    except OSError as error:
+        print(f"herald unreachable: {error}", file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", nargs="*", help="limit to these technique IDs")
@@ -262,6 +281,7 @@ def main():
     (out / "navigator-layer.json").write_text(json.dumps(navigator_layer(results, stamp), indent=2) + "\n")
     (out / "report.md").write_text(markdown_report(results, stamp, ratio))
     write_metrics(results, ratio)
+    herald(results, ratio, stamp)
 
     print(f"\ncoverage {ratio:.0%} -> {out.relative_to(REPO)}")
 

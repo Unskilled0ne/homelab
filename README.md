@@ -31,6 +31,7 @@ graph TD
 
         subgraph OBS["Observability"]
             PROM["Prometheus"] --> AM["Alertmanager"]
+            AM --> HERALD["Herald"]
             ALLOY["Alloy"] --> LOKI["Loki"]
             GRAFANA["Grafana"]
         end
@@ -41,7 +42,8 @@ graph TD
         end
     end
 
-    AM -->|webhook| DISCORD["Discord"]
+    HERALD -->|webhooks| DISCORD["Discord"]
+    WAZUH --> HERALD
     PIAGENT -->|1514/tcp| WAZUH
     WSAGENT --> WAZUH
     FORWARDER -->|10.42.0.1:8000| SOAR
@@ -78,7 +80,7 @@ homelab/
 
 ```bash
 docker network create homelab-net
-mkdir -p ~/.local/state/homelab/{textfile,alertmanager}
+mkdir -p ~/.local/state/homelab/{textfile,discord}
 
 docker compose -f docker/gitops/docker-compose.yml up -d
 ```
@@ -91,7 +93,7 @@ Host-only state stays outside the repository:
 | --- | --- |
 | `docker/services/traefik/certs/` | `lab-wildcard.crt` / `.key` and the local CA |
 | `~/.local/state/homelab/textfile/` | Metrics written by `backup.sh` and `container-health.sh` |
-| `~/.local/state/homelab/alertmanager/discord_webhook_url` | Discord webhook URL for alerts |
+| `~/.local/state/homelab/discord/<channel>` | One Discord webhook URL per channel, read by Herald |
 | `~/.config/restic/offsite.env` | Offsite repository credentials |
 
 `aegis-soar` and `shadowpot` are built locally from their own repositories.
@@ -119,12 +121,31 @@ Add `auth.lab` and `alertmanager.lab` to AdGuard Home's DNS rewrites if `*.lab` 
 
 ## Alerting
 
-Prometheus rules in `docker/monitoring/prometheus/rules/` cover unreachable targets (including the Pi sensor), unhealthy or stopped containers, low and fast-filling disks, failed or stale backups, failed offsite copies and Doco-CD deployment errors. Alertmanager sends them to Discord:
+Prometheus rules in `docker/monitoring/prometheus/rules/` cover unreachable targets (including the Pi sensor), unhealthy or stopped containers, low and fast-filling disks, failed or stale backups, failed offsite copies and Doco-CD deployment errors. Alertmanager hands them to Herald (`docker/monitoring/herald`), a small relay that also receives Wazuh alerts, CrowdSec bans, Doco-CD deployments, backup results, attack-range runs and new OpenCTI indicators, and posts each to its channel on a Dark Souls themed Discord server:
+
+| Channel | Source |
+| --- | --- |
+| `you-died` | Critical alerts |
+| `hollowing` | Warnings |
+| `bonfire-lit` | Resolved alerts |
+| `dark-spirit-invaded` | Wazuh level 10+ detections (Falco, FIM, auth) |
+| `sentinels-of-anor-londo` | Pi sensor: Suricata severity 1-2 and Zeek notices, sensor down |
+| `mimic-chests` | CrowdSec bans from the ShadowPot scenario |
+| `forest-hunters` | All other CrowdSec bans |
+| `orange-soapstone` | ShadowPot attackers imported into OpenCTI |
+| `andre-of-astora` | Doco-CD deployments and GitOps alerts |
+| `estus-flask` | Every backup run and backup alerts |
+| `oolacile-arena` | Attack-range coverage runs and detection regressions |
+
+Create one webhook per channel and store each URL under the channel's name:
 
 ```bash
-printf '%s' 'https://discord.com/api/webhooks/...' > ~/.local/state/homelab/alertmanager/discord_webhook_url
-chmod 600 ~/.local/state/homelab/alertmanager/discord_webhook_url
+mkdir -p -m 700 ~/.local/state/homelab/discord
+printf '%s' 'https://discord.com/api/webhooks/...' > ~/.local/state/homelab/discord/you-died
+chmod 600 ~/.local/state/homelab/discord/*
 ```
+
+Herald also listens on `127.0.0.1:9095/event` for host scripts (`{"channel": ..., "title": ..., "description": ..., "fields": {...}}`).
 
 ## Backups
 

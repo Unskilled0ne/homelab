@@ -44,8 +44,11 @@ services:
       - ./config/wazuh_cluster/wazuh_manager.conf:/wazuh-config-mount/etc/ossec.conf
       - ./config/wazuh_rules/zeek_rules.xml:/wazuh-config-mount/etc/rules/zeek_rules.xml
       - ./config/wazuh_rules/falco_rules.xml:/wazuh-config-mount/etc/rules/falco_rules.xml
+      - ./config/wazuh_rules/suricata_rules.xml:/wazuh-config-mount/etc/rules/suricata_rules.xml
       - ./config/wazuh_integrations/custom-aegis-soar:/wazuh-config-mount/integrations/custom-aegis-soar:ro
       - ./config/wazuh_integrations/custom-aegis-soar.py:/wazuh-config-mount/integrations/custom-aegis-soar.py:ro
+      - ./config/wazuh_integrations/custom-aegis-soar:/wazuh-config-mount/integrations/custom-herald:ro
+      - ./config/wazuh_integrations/custom-aegis-soar.py:/wazuh-config-mount/integrations/custom-herald.py:ro
       - ./config/wazuh_integrations/secrets:/wazuh-config-mount/etc/aegis-soar:ro
     networks:
       - default

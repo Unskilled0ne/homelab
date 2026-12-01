@@ -124,9 +124,12 @@ def from_wazuh(alert):
         ("Source", data.get("src_ip") or data.get("srcip") or data.get("src")),
         ("Destination", data.get("dest_ip") or data.get("dstip") or data.get("dst")),
     ]
-    title = rule.get("description", "Unknown detection")
+    if data.get("rule") and data.get("output"):
+        title, description = f"Falco: {data['rule']}", data["output"]
+    else:
+        title, description = rule.get("description", "Unknown detection"), alert.get("full_log", "")
     colour = FAILURE_COLOUR if level >= 12 else None
-    return [embed(channel, title, clip(alert.get("full_log", ""), 1000), fields, colour)]
+    return [embed(channel, title, clip(description, 1000), fields, colour)]
 
 
 def from_crowdsec(alerts):

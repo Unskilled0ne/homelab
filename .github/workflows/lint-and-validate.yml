@@ -62,7 +62,7 @@ jobs:
               env_file="$dir/secrets.enc.env"
               [[ -f "$env_file" ]] || env_file="docker/security/wazuh-docker/.env.example"
               docker compose -f "$f" --env-file "$env_file" config --images
-            done | grep -vE '^(shadowpot|aegis-soar):|^homelab/' | sort -u | jq -R . | jq -sc .
+            done | grep -vE '^homelab/' | sort -u | jq -R . | jq -sc .
           )"
           echo "images=$images" >> "$GITHUB_OUTPUT"
 

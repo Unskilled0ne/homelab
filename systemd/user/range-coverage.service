@@ -1,0 +1,8 @@
+[Unit]
+Description=Run Atomic Red Team in the isolated range and score detection coverage
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/homelab/scripts/range-run.sh
+TimeoutStartSec=30min

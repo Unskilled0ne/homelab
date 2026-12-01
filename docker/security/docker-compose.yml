@@ -35,6 +35,40 @@ services:
       - default
       - homelab-net
 
+  falco:
+    image: falcosecurity/falco:0.45.2
+    container_name: falco
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [BPF, PERFMON, SYS_RESOURCE, SYS_PTRACE]
+    command:
+      - falco
+      - -o
+      - engine.kind=modern_ebpf
+      - -o
+      - json_output=true
+      - -o
+      - file_output.enabled=true
+      - -o
+      - file_output.filename=/var/log/falco/events.json
+      - -o
+      - metrics.enabled=true
+      - -o
+      - metrics.interval=30s
+      - -o
+      - metrics.output_rule=false
+      - -o
+      - webserver.prometheus_metrics_enabled=true
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock:ro
+      - /proc:/host/proc:ro
+      - /etc:/host/etc:ro
+      - /var/log/falco:/var/log/falco
+      - ./falco/homelab_rules.yaml:/etc/falco/rules.d/homelab_rules.yaml:ro
+    networks:
+      - default
+      - homelab-net
+
 networks:
   homelab-net:
     external: true

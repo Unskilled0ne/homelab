@@ -61,10 +61,13 @@ homelab/
 │   ├── auth/          Authentik + PostgreSQL, blueprints for forward auth and MFA
 │   ├── gitops/        Doco-CD
 │   ├── monitoring/    Prometheus, Alertmanager, Grafana, Loki, Alloy, node-exporter, cAdvisor, Uptime Kuma
-│   ├── security/      Aegis-SOAR, ShadowPot, Wazuh single-node + workstation agent (wazuh-docker/)
+│   ├── range/         Isolated Atomic Red Team target and the pinned test selection
+│   ├── security/      Falco (eBPF), Aegis-SOAR, ShadowPot, Wazuh single-node + workstation agent (wazuh-docker/)
 │   └── services/      Traefik, docker-socket-proxy, Homepage, AdGuard Home
 ├── ansible/           Workstation and Pi provisioning (Pi: Suricata, Zeek, Wazuh agent)
-├── scripts/           backup.sh (restic), container-health.sh (Prometheus textfile exporter)
+├── detections/        Replayable test cases for every custom Wazuh rule
+├── reports/coverage/  ATT&CK coverage results, one directory per range run
+├── scripts/           Backups, health exporter, detection tests, range coverage runner
 ├── systemd/           Host units for backups and the container health exporter
 └── docs/              Secrets handling
 ```
@@ -147,6 +150,42 @@ docker compose --env-file ../.env up -d
 
 The `wazuh.agent` service monitors the workstation (`/etc` integrity, pacman and ufw logs). The Pi agent is installed by `ansible-playbook -i ansible/inventory.yml ansible/playbooks/pi-setup.yml`; it ships Suricata `eve.json` and Zeek JSON notices, which the manager matches with its stock Suricata rules and `config/wazuh_rules/zeek_rules.xml`. Upgrade the manager before the agents.
 
+## Detection engineering
+
+Detections are code, and every change to them is tested.
+
+- **Falco** (`docker/security/falco/`) watches every container syscall through modern eBPF. Nine custom rules cover cron persistence, account creation, setuid and file capabilities, history tampering, base64 staging, obfuscated shells and hidden files, each tagged with its ATT&CK technique. Events reach Wazuh through the workstation agent and Loki through Alloy.
+- **Wazuh rules** (`config/wazuh_rules/`) grade Falco events by priority and attach ATT&CK IDs so they appear in Wazuh's MITRE dashboard; Zeek notices from the Pi are mapped the same way.
+- **Detection tests** (`detections/tests/`) replay sample events through a throwaway Wazuh 4.14.11 manager and assert the exact rule and level. CI runs them on every push alongside `falco -V`.
+
+```bash
+python3 -I scripts/test_detections.py
+```
+
+### Attack range and coverage
+
+`docker/range/` is an Ubuntu target on an `internal: true` Docker network with no route to the LAN or internet. `docker/range/atomics.yml` pins 19 Atomic Red Team tests across 14 techniques to an exact upstream commit. The runner refuses to execute unless the target is attached only to internal networks.
+
+```bash
+scripts/range-run.sh               # build, run every test, tear down
+scripts/range-run.sh --only T1136.001 T1053.003
+```
+
+Each test is scored **detected** (an alert carried the right technique), **alerted** (something fired under a different technique) or **missed**. Every run writes to `reports/coverage/<timestamp>/`:
+
+| File | Purpose |
+| --- | --- |
+| `navigator-layer.json` | Load into [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) for the heatmap |
+| `report.md` | Per-test verdicts and the alerts that fired |
+| `results.json` | Raw results for trend analysis |
+
+The coverage ratio and per-test scores are exported to Prometheus, which alerts when coverage falls below 70%, when a previously detected test regresses, or when the weekly run is overdue. Enable the weekly run with:
+
+```bash
+cp systemd/user/range-coverage.* ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now range-coverage.timer
+```
+
 ## Local AI
 
 Not deployed by Doco-CD.
@@ -161,4 +200,4 @@ Open WebUI is served at `https://ai.lab`. Ollama joins `homelab-net` as `ollama-
 
 ## CI
 
-Every push validates all compose stacks, Prometheus rules, Alertmanager and Alloy configs, shell scripts and Ansible, then scans every pinned image with Trivy and uploads the results to GitHub code scanning. Actions are pinned to commit SHAs; Dependabot proposes image and action updates weekly.
+Every push validates all compose stacks, Prometheus rules, Alertmanager and Alloy configs, Falco rules, shell and Python scripts and Ansible, replays the detection tests through Wazuh, then scans every pinned image with Trivy and uploads the results to GitHub code scanning. Actions are pinned to commit SHAs; Dependabot proposes image and action updates weekly.

@@ -91,6 +91,32 @@ jobs:
           sarif_file: trivy.sarif
           category: ${{ matrix.image }}
 
+  detections:
+    name: Detection rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - run: pip install pyyaml ruff
+
+      - name: Lint Python
+        run: ruff check scripts
+
+      - name: Validate Falco rules
+        run: |
+          docker run --rm -v "$PWD/docker/security/falco:/rules:ro" --entrypoint falco \
+            falcosecurity/falco:0.45.2 -V /etc/falco/falco_rules.yaml -V /rules/homelab_rules.yaml
+
+      - name: Replay detection tests through Wazuh
+        run: python scripts/test_detections.py
+
+      - name: Validate attack range selection
+        run: python scripts/range_coverage.py --list
+
   shell:
     name: Shell scripts
     runs-on: ubuntu-latest

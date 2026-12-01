@@ -1,0 +1,30 @@
+- name: Zeek port scan
+  location: /var/log/zeek/current/notice.log
+  expect_rule: 100201
+  expect_level: 10
+  log: '{"ts":1764547200.0,"note":"Scan::Port_Scan","msg":"test","src":"10.42.0.50","dst":"10.42.0.1"}'
+
+- name: Zeek SSH brute force
+  location: /var/log/zeek/current/notice.log
+  expect_rule: 100202
+  expect_level: 10
+  log: '{"ts":1764547200.0,"note":"SSH::Password_Guessing","msg":"test","src":"10.42.0.50","dst":"10.42.0.1"}'
+
+- name: Zeek intel hit
+  location: /var/log/zeek/current/notice.log
+  expect_rule: 100203
+  expect_level: 12
+  log: '{"ts":1764547200.0,"note":"Intel::Notice","msg":"test","src":"10.42.0.50","dst":"10.42.0.1"}'
+
+- name: Zeek invalid TLS cert
+  location: /var/log/zeek/current/notice.log
+  expect_rule: 100204
+  expect_level: 8
+  log: '{"ts":1764547200.0,"note":"SSL::Invalid_Server_Cert","msg":"test","src":"10.42.0.50","dst":"10.42.0.1"}'
+
+- name: Zeek generic notice
+  location: /var/log/zeek/current/notice.log
+  expect_rule: 100200
+  expect_level: 3
+  log: '{"ts":1764547200.0,"note":"Weird::Activity","msg":"test","src":"10.42.0.50","dst":"10.42.0.1"}'
+

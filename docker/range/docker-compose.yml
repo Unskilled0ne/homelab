@@ -1,0 +1,20 @@
+name: range
+
+services:
+  target:
+    build: ./target
+    image: homelab/range-target:local
+    container_name: range-target
+    hostname: range-target
+    init: true
+    restart: "no"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, FSETID, SETUID, SETGID, SETFCAP, KILL, AUDIT_WRITE]
+    mem_limit: 512m
+    pids_limit: 256
+    networks:
+      - range
+
+networks:
+  range:
+    internal: true

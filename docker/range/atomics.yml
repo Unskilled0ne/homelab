@@ -1,0 +1,22 @@
+atomic_red_team_commit: a0e3f9bc69fed2fd711bd1f1aa87a40c33482fe6
+target: range-target
+tests:
+  - {technique: T1003.008, guid: 3723ab77-c546-403c-8fb4-bb577033b235}
+  - {technique: T1003.008, guid: 60e860b6-8ae6-49db-ad07-5e73edd88f5d}
+  - {technique: T1049, guid: bcf05343-ef1d-4052-8a27-b00c9be42b9f}
+  - {technique: T1053.003, guid: 078e69eb-d9fb-450e-b9d0-2e118217c846}
+  - {technique: T1057, guid: 4ff64f0b-aaf2-4866-b39d-38d9791407cc}
+  - {technique: T1059.004, guid: 5bec4cc8-f41e-437b-b417-33ff60acf9af}
+  - {technique: T1070.003, guid: a934276e-2be5-4a36-93fd-98adbb5bd4fc}
+  - {technique: T1082, guid: cccb070c-df86-4216-a5bc-9fb60c74e27c}
+  - {technique: T1087.001, guid: f8aab3dd-5990-4bf8-b8ab-2226c951696f}
+  - {technique: T1087.001, guid: fed9be70-0186-4bde-9f8a-20945f9370c2}
+  - {technique: T1136.001, guid: 40d8eabd-e394-46f6-8785-b9bfa1d011d2}
+  - {technique: T1136.001, guid: a1040a30-d28b-4eda-bd99-bb2861a4616c}
+  - {technique: T1140, guid: b4f6a567-a27a-41e5-b8ef-ac4b4008bb7e}
+  - {technique: T1222.002, guid: 34ca1464-de9d-40c6-8c77-690adf36a135}
+  - {technique: T1548.001, guid: 759055b3-3885-4582-a8ec-c00c9d64dd79}
+  - {technique: T1548.001, guid: 1ac3272f-9bcf-443a-9888-4b1d3de785c1}
+  - {technique: T1552.004, guid: 46959285-906d-40fa-9437-5a439accd878}
+  - {technique: T1552.004, guid: 5e417277-0ae7-4ad5-a3e8-0fa27c122b29}
+  - {technique: T1564.001, guid: 61a782e5-9a19-40b5-8ba4-69a4b9f3d7be}

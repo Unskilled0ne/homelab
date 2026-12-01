@@ -94,3 +94,12 @@
     Hidden file created (file=%fd.name process=%proc.name cmdline=%proc.cmdline container=%container.name)
   priority: NOTICE
   tags: [homelab, mitre_defense_evasion, T1564.001]
+
+- rule: Read sensitive file untrusted
+  exceptions:
+    - name: wazuh_components
+      fields: container.image.repository
+      comps: in
+      values: [wazuh/wazuh-manager, wazuh/wazuh-agent, wazuh/wazuh-indexer]
+  override:
+    exceptions: append

@@ -128,7 +128,7 @@ class ShadowPotConnector:
         sources = parse_events(lines)
         if sources:
             work_id = self.helper.api.work.initiate_work(
-                self.helper.connect_id, f"ShadowPot import {dt.datetime.now(dt.timezone.utc).isoformat()}"
+                self.helper.connect_id, f"ShadowPot import {dt.datetime.now(dt.UTC).isoformat()}"
             )
             bundle = stix2.Bundle(objects=build_objects(sources, self.score), allow_custom=True)
             self.helper.send_stix2_bundle(bundle.serialize(), work_id=work_id, cleanup_inconsistent_bundle=True)

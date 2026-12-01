@@ -26,11 +26,11 @@ HERALD_URL = os.environ.get("HERALD_URL", "http://127.0.0.1:9095/event")
 
 
 def docker(*args, **kwargs):
-    return subprocess.run(["docker", *args], text=True, capture_output=True, **kwargs)
+    return subprocess.run(["docker", *args], check=False, text=True, capture_output=True, **kwargs)
 
 
 def utcnow():
-    return dt.datetime.now(dt.timezone.utc)
+    return dt.datetime.now(dt.UTC)
 
 
 def load_atomic(commit, technique):
@@ -188,8 +188,8 @@ def markdown_report(results, stamp, ratio):
     counts = {v: sum(r["verdict"] == v for r in results) for v in SCORES}
     lines = [
         f"# Detection coverage {stamp}", "",
-        f"Coverage score: **{ratio:.0%}** across {len(results)} Atomic Red Team tests "
-        f"({counts['detected']} detected, {counts['alerted']} alerted, {counts['missed']} missed, {counts['error']} errors).",
+        (f"Coverage score: **{ratio:.0%}** across {len(results)} Atomic Red Team tests "
+         f"({counts['detected']} detected, {counts['alerted']} alerted, {counts['missed']} missed, {counts['error']} errors)."),
         "", "| Technique | Test | Execution | Verdict | Detections |", "| --- | --- | --- | --- | --- |",
     ]
     for r in results:

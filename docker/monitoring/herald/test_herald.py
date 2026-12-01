@@ -28,6 +28,13 @@ class RoutingTest(unittest.TestCase):
                           "mitre": {"id": ["T1003.008"]}}, "agent": {"name": "workstation"}}
         self.assertEqual(self.channels(herald.from_wazuh(alert)), ["dark-spirit-invaded"])
 
+    def test_wazuh_falco_alert_uses_rule_name_as_title(self):
+        alert = {"rule": {"id": "100320", "level": 10, "description": "Falco: 2026-12-01 long output"},
+                 "agent": {"name": "workstation"},
+                 "data": {"rule": "Read sensitive file untrusted", "output": "file=/etc/shadow"}}
+        (_, body), = herald.from_wazuh(alert)
+        self.assertEqual((body["title"], body["description"]), ("Falco: Read sensitive file untrusted", "file=/etc/shadow"))
+
     def test_wazuh_sensor_alert_goes_to_sentinels(self):
         alert = {"rule": {"id": "100210", "level": 10, "groups": ["suricata"]}, "agent": {"name": "scaleless"}}
         self.assertEqual(self.channels(herald.from_wazuh(alert)), ["sentinels-of-anor-londo"])

@@ -25,7 +25,9 @@
 
 - rule: Homelab Local Account Created Or Modified
   desc: A user or group management binary ran inside a container
-  condition: spawned_process and container and proc.name in (homelab_user_mgmt_binaries)
+  condition: >
+    spawned_process and container and proc.name in (homelab_user_mgmt_binaries)
+    and not proc.cmdline = "useradd -D"
   output: >
     Account management binary executed (process=%proc.name cmdline=%proc.cmdline user=%user.name
     parent=%proc.pname container=%container.name image=%container.image.repository)
@@ -37,6 +39,7 @@
   condition: >
     evt.type in (chmod, fchmod, fchmodat) and container
     and (evt.arg.mode contains S_ISUID or evt.arg.mode contains S_ISGID)
+    and not (proc.name = s6-supervise and evt.arg.filename endswith /event)
   output: >
     Setuid/setgid bit set (file=%evt.arg.filename mode=%evt.arg.mode process=%proc.name
     cmdline=%proc.cmdline container=%container.name)

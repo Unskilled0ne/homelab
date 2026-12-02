@@ -171,6 +171,8 @@ docker compose -f generate-indexer-certs.yml run --rm generator   # first instal
 docker compose --env-file ../.env up -d
 ```
 
+Credentials live only in the git-ignored `.env`. The manager re-applies `API_PASSWORD` to `wazuh-wui` on every start and the dashboard writes it into its config volume on first start. The indexer users (`admin`, `kibanaserver`) are bcrypt hashes in `config/wazuh_indexer/internal_users.yml`. To change one, hash the new password with the indexer's `plugins/opensearch-security/tools/hash.sh`, replace the hash, apply it with `securityadmin.sh -f …/internal_users.yml -t internalusers`, update `.env` and recreate the stack.
+
 The `wazuh.agent` service monitors the workstation (`/etc` integrity, pacman and ufw logs). The Pi agent is installed by `ansible-playbook -i ansible/inventory.yml ansible/playbooks/pi-setup.yml`; it ships Suricata `eve.json` and Zeek JSON notices, which the manager matches with its stock Suricata rules and `config/wazuh_rules/zeek_rules.xml`. Upgrade the manager before the agents.
 
 ## Detection engineering

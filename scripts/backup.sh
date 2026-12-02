@@ -61,7 +61,7 @@ notify_herald() {
         level=failure
     fi
     [[ -n "$offsite_rc" && "$offsite_rc" -ne 0 ]] && { title+=", offsite copy failed"; level=failure; }
-    jq -nc --arg title "$title" --arg level "$level" --arg host "$(hostname)" \
+    jq -nc --arg title "$title" --arg level "$level" --arg host "$(uname -n)" \
         --arg duration "$(( $(date +%s) - started_at ))s" --arg offsite "${offsite_rc:-not configured}" \
         '{channel: "estus-flask", title: $title, level: $level,
           fields: {Host: $host, Duration: $duration, Offsite: $offsite}}' \

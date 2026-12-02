@@ -1,0 +1,120 @@
+name: lernie
+
+# Lernie: multi-agent bug-bounty triage. Image is built and signed in the
+# Unskilled0ne/lernie repo and pinned here by digest. Secrets come from the
+# SOPS-encrypted secrets.enc.env (Doco-CD decrypts it); non-secret config is
+# inline below. Reachable at https://lernie.lab behind Authentik.
+x-image: &image
+  image: ghcr.io/unskilled0ne/lernie:sha-cc204e5af1e44e51df0a4abf43c8ab09db92573a@sha256:bed89dee2216fce91627a7efc411c455cd9c3e3f5df122c137e939f8effc075f
+
+x-app-env: &app-env
+  # Secrets (LERNIE_SECRET_KEY, LERNIE_DB_PASSWORD, LERNIE_LLM_API_KEY,
+  # LERNIE_HACKERONE_*, LERNIE_DISCORD_*, LERNIE_NVD_API_KEY) arrive from
+  # secrets.enc.env via the stack env_file; the rest is non-secret config.
+  LERNIE_SECRET_KEY: ${LERNIE_SECRET_KEY:?set LERNIE_SECRET_KEY}
+  LERNIE_BROKER_URL: redis://redis:6379/0
+  LERNIE_DB_HOST: postgres
+  LERNIE_DB_NAME: lernie
+  LERNIE_DB_USER: lernie
+  LERNIE_DB_PASSWORD: ${LERNIE_DB_PASSWORD:?set LERNIE_DB_PASSWORD}
+  LERNIE_ALLOWED_HOSTS: lernie.lab,127.0.0.1,localhost
+  LERNIE_CSRF_TRUSTED_ORIGINS: https://lernie.lab
+  LERNIE_BASE_URL: https://lernie.lab
+  LERNIE_HERALD_URL: http://herald:8080/event
+  LERNIE_HUNT_ACTIVE: "false"
+  LERNIE_ALLOW_PRIVATE_TARGETS: "false"
+  LERNIE_REQUIRE_CLAIM: "true"
+  LERNIE_LLM_PROVIDER: anthropic
+  LERNIE_LLM_API_KEY: ${LERNIE_LLM_API_KEY:-}
+  LERNIE_LLM_MODEL: claude-haiku-5-5
+  LERNIE_HACKERONE_USER: ${LERNIE_HACKERONE_USER:-}
+  LERNIE_HACKERONE_TOKEN: ${LERNIE_HACKERONE_TOKEN:-}
+  LERNIE_NVD_API_KEY: ${LERNIE_NVD_API_KEY:-}
+  LERNIE_SCAN_INTERVAL_SECONDS: "3600"
+  LERNIE_H1_SYNC_INTERVAL_SECONDS: "86400"
+  LERNIE_DISCORD_BOT_TOKEN: ${LERNIE_DISCORD_BOT_TOKEN:-}
+  LERNIE_DISCORD_PUBLIC_KEY: ${LERNIE_DISCORD_PUBLIC_KEY:-}
+  LERNIE_DISCORD_CLAIM_CHANNEL_ID: ${LERNIE_DISCORD_CLAIM_CHANNEL_ID:-}
+  LERNIE_DISCORD_ALLOWED_USERS: ${LERNIE_DISCORD_ALLOWED_USERS:-}
+
+x-hardening: &hardening
+  restart: unless-stopped
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lernie
+      POSTGRES_USER: lernie
+      POSTGRES_PASSWORD: ${LERNIE_DB_PASSWORD:?set LERNIE_DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lernie"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  redis:
+    image: redis:8.10.1-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  web:
+    <<: [*image, *hardening]
+    container_name: lernie-web
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             gunicorn lernie.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+    environment: *app-env
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=16m
+    ports:
+      - "127.0.0.1:8084:8000"
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    networks: [default, homelab-net]
+
+  worker:
+    <<: [*image, *hardening]
+    container_name: lernie-worker
+    command: celery -A lernie worker -l info
+    environment: *app-env
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    networks: [default, homelab-net]
+
+  beat:
+    <<: [*image, *hardening]
+    container_name: lernie-beat
+    command: celery -A lernie beat -l info
+    environment: *app-env
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    networks: [default, homelab-net]
+
+networks:
+  default:
+  homelab-net:
+    external: true
+
+volumes:
+  db-data:
+  redis-data:

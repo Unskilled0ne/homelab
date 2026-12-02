@@ -21,3 +21,9 @@ working_dir: docker/security
 env_files: [secrets.enc.env]
 remove_orphans: true
 reconciliation: true
+---
+name: lernie
+working_dir: docker/lernie
+env_files: [secrets.enc.env]
+remove_orphans: true
+reconciliation: true

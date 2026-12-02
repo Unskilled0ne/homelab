@@ -2,7 +2,7 @@ name: security
 
 services:
   shadowpot:
-    image: ghcr.io/unskilled0ne/shadowpot:sha-6bebce372e1c4299523d5492285bb9caafaf5880@sha256:0d9a4cbd4680982c5c194b18e038cadfe094a1ec7f912d567b3099910c066f9e
+    image: ghcr.io/unskilled0ne/shadowpot:sha-88f91f9c277ebb3149aacc81243d52fcf93303bc@sha256:a8da99d4205936320098e055b67a6a9574fb0a8c615e7a9a664e875a7e415f57
     container_name: shadowpot
     restart: unless-stopped
     ports:
@@ -13,12 +13,20 @@ services:
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/data:/app/data
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/quarantine:/app/quarantine
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/config.yaml:/app/config.yaml:ro
+    environment:
+      - SOAR_API_TOKEN=${SHADOWPOT_SOAR_TOKEN:?set SHADOWPOT_SOAR_TOKEN}
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     networks:
       - default
       - homelab-net
 
   aegis-soar:
-    image: ghcr.io/unskilled0ne/aegis-soar:sha-2b94fc167223ada6f465214f228c31a1e7e1c5e4@sha256:0fd3971645254b8826806c693ecdda3fe0c110dc7101512fab81a820541989eb
+    image: ghcr.io/unskilled0ne/aegis-soar:sha-a81e8538cdfa262e1cd54db301cff1a55c0f0612@sha256:16151e304059fd004eb9f9e4fcc6340d07a1ae9126109066e9e95dc029d81582
     container_name: aegis-soar
     restart: unless-stopped
     ports:
@@ -30,6 +38,10 @@ services:
     environment:
       - SOAR_API_TOKENS=${SOAR_API_TOKENS:?set SOAR_API_TOKENS}
       - SOAR_PROXY_SECRET=${SOAR_PROXY_SECRET:?set SOAR_PROXY_SECRET}
+      - ADGUARD_PASSWORD=${ADGUARD_PASSWORD:?set ADGUARD_PASSWORD}
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:

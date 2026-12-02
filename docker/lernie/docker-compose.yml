@@ -46,6 +46,7 @@ x-hardening: &hardening
 services:
   postgres:
     image: postgres:16.16-alpine
+    container_name: lernie-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: lernie

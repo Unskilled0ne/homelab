@@ -189,14 +189,16 @@ services:
       - CONNECTOR_ID=${CONNECTOR_SHADOWPOT_ID:?set CONNECTOR_SHADOWPOT_ID}
       - CONNECTOR_NAME=ShadowPot Honeypot
       - CONNECTOR_TYPE=EXTERNAL_IMPORT
-      - CONNECTOR_SCOPE=ipv4-addr,ipv6-addr,indicator
+      - CONNECTOR_SCOPE=ipv4-addr,ipv6-addr,indicator,malware,stixfile,url,attack-pattern,report
       - CONNECTOR_LOG_LEVEL=info
       - SHADOWPOT_LOG=/var/log/shadowpot/shadowpot.json
       - SHADOWPOT_INTERVAL=300
       - SHADOWPOT_SCORE=60
       - HERALD_URL=http://herald:8080/event
+      - SPECIMEN_OUTBOX=/var/lib/specimen/outbox
     volumes:
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/logs:/var/log/shadowpot:ro
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/specimen/stix-outbox:/var/lib/specimen/outbox:ro
     networks:
       - default
       - homelab-net

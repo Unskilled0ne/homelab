@@ -1,0 +1,11 @@
+# Specimen adds the SHA-256 of every malicious honeypot payload to a CDB list. These
+# cases write real files into a directory the test manager monitors.
+- name: Known honeypot payload lands on a host
+  content: "SPECIMEN-FIM-TEST benign\n"
+  expect_rule: 100700
+  expect_level: 13
+
+- name: Unknown file only raises the stock FIM alert
+  content: "an ordinary file\n"
+  expect_rule: 554
+  expect_level: 5

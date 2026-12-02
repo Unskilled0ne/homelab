@@ -26,7 +26,7 @@ services:
       - homelab-net
 
   aegis-soar:
-    image: ghcr.io/unskilled0ne/aegis-soar:sha-2b94fc167223ada6f465214f228c31a1e7e1c5e4@sha256:0fd3971645254b8826806c693ecdda3fe0c110dc7101512fab81a820541989eb
+    image: ghcr.io/unskilled0ne/aegis-soar:sha-a81e8538cdfa262e1cd54db301cff1a55c0f0612@sha256:16151e304059fd004eb9f9e4fcc6340d07a1ae9126109066e9e95dc029d81582
     container_name: aegis-soar
     restart: unless-stopped
     ports:

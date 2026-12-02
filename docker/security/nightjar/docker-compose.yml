@@ -1,0 +1,26 @@
+# nightjar eBPF runtime sensor (https://github.com/Unskilled0ne/nightjar).
+# Deployed manually, like Wazuh: the image is built locally until it is published.
+#   docker build -t nightjar:local ~/Desktop/Herman/nightjar
+#   docker compose -f docker/security/nightjar/docker-compose.yml up -d
+name: nightjar
+
+services:
+  nightjar:
+    image: nightjar:local
+    container_name: nightjar
+    restart: unless-stopped
+    # Loading BPF programs needs privileges; host PID namespace gives it the host's /proc
+    # for process lineage, stdio sockets and container IDs.
+    privileged: true
+    pid: host
+    command: ["-output", "/var/log/nightjar/alerts.jsonl", "-metrics", ":9310"]
+    volumes:
+      - /sys/kernel/tracing:/sys/kernel/tracing
+      # Read by the Wazuh workstation agent as /host/var/log/nightjar/alerts.jsonl.
+      - /var/log/nightjar:/var/log/nightjar
+    networks:
+      - homelab-net
+
+networks:
+  homelab-net:
+    external: true

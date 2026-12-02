@@ -181,7 +181,7 @@ Detections are code, and every change to them is tested.
 
 - **Falco** (`docker/security/falco/`) watches every container syscall through modern eBPF. Nine custom rules cover cron persistence, account creation, setuid and file capabilities, history tampering, base64 staging, obfuscated shells and hidden files, each tagged with its ATT&CK technique. Events reach Wazuh through the workstation agent and Loki through Alloy.
 - **Wazuh rules** (`config/wazuh_rules/`) grade Falco events by priority and attach ATT&CK IDs so they appear in Wazuh's MITRE dashboard; Zeek notices from the Pi are mapped the same way.
-- **Detection tests** (`detections/tests/`) replay sample events through a throwaway Wazuh 4.14.11 manager and assert the exact rule and level. CI runs them on every push alongside `falco -V`.
+- **Detection tests** (`detections/tests/`) replay sample events through a throwaway Wazuh 4.14.11 manager and assert the exact rule and level; `detections/fim/` does the same for file-integrity rules with real files. CI runs them on every push alongside `falco -V`.
 
 ```bash
 python3 -I scripts/test_detections.py
@@ -201,6 +201,30 @@ docker exec crowdsec cscli decisions list
 ```
 
 `scripts/test-crowdsec.sh` replays honeypot fixtures through a throwaway CrowdSec and asserts the ban and the whitelist; CI runs it on every push.
+
+### Malware analysis
+
+Every payload an attacker downloads into ShadowPot is analysed by [Specimen](https://github.com/Unskilled0ne/specimen), which runs as the `specimen.service` user unit. For each new capture it:
+
+1. joins the file to the honeypot event that fetched it (URL, attacker IP, session);
+2. runs static analysis and YARA-X;
+3. detonates the payload in a throwaway container with no network, a read-only root and no capabilities, under `qemu-user` when it targets ARM, MIPS or another CPU;
+4. maps the observed syscalls to ATT&CK, quoting the line that proves each technique.
+
+Results go to OpenCTI (the ShadowPot connector imports the STIX bundles from `~/.local/state/homelab/specimen/stix-outbox`), to `#orange-soapstone`, and into the `specimen-malware` CDB list. Wazuh rule 100700 checks every file-integrity event against that list, so a payload first seen on the honeypot raises a level 13 alert if it appears on a monitored host. `scripts/specimen-wazuh-reload.sh` pushes the list into the manager after it changes.
+
+```bash
+python3 -m venv ~/.local/share/specimen/venv
+~/.local/share/specimen/venv/bin/pip install git+https://github.com/Unskilled0ne/specimen
+docker build -t specimen-sandbox:local https://github.com/Unskilled0ne/specimen.git#main:sandbox
+mkdir -p ~/.config/specimen ~/.local/state/homelab/specimen/{reports,stix-outbox,wazuh}
+cp systemd/user/specimen.env.example ~/.config/specimen/specimen.env
+echo "$(printf '0%.0s' {1..64}):placeholder" > ~/.local/state/homelab/specimen/wazuh/specimen-malware
+cp systemd/user/specimen.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now specimen.service
+```
+
+The FIM cases in `detections/fim/` test rule 100700 end to end. `wazuh-logtest` does not run the FIM decoder, so the test harness writes real files into a directory the throwaway manager monitors and asserts on the alert that results.
 
 ### Attack range and coverage
 

@@ -1,0 +1,132 @@
+{
+  "name": "Homelab detection coverage 2026-12-01T2055Z",
+  "versions": {
+    "layer": "4.5",
+    "navigator": "5.1.0"
+  },
+  "domain": "enterprise-attack",
+  "description": "Atomic Red Team tests executed in the isolated range, scored by Falco and Wazuh detections",
+  "techniques": [
+    {
+      "techniqueID": "T1003.008",
+      "score": 100,
+      "comment": "Access /etc/shadow (Local): detected; Access /etc/passwd (Local): detected",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1049",
+      "score": 50,
+      "comment": "System Network Connections Discovery via ss or lsof (Linux/MacOS): alerted",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1053.003",
+      "score": 100,
+      "comment": "Cron - Add script to /etc/cron.d folder: detected",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1057",
+      "score": 50,
+      "comment": "Process Discovery - ps: alerted",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1059.004",
+      "score": 100,
+      "comment": "Obfuscated command line scripts: detected",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1070.003",
+      "score": 100,
+      "comment": "Clear Bash history (rm): detected",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1082",
+      "score": 50,
+      "comment": "List OS Information: alerted",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1087.001",
+      "score": 50,
+      "comment": "Enumerate all accounts (Local): alerted; View sudoers access: alerted",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1136.001",
+      "score": 100,
+      "comment": "Create a user account on a Linux system: detected; Create a new user in Linux with `root` UID and GID.: detected",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1140",
+      "score": 100,
+      "comment": "Base64 decoding with shell utilities: detected",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1222.002",
+      "score": 50,
+      "comment": "chmod - Change file or folder mode (numeric mode): alerted",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1548.001",
+      "score": 100,
+      "comment": "Set a SetUID flag on file: detected; Provide the SetUID capability to a file: detected",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1552.004",
+      "score": 100,
+      "comment": "Discover Private SSH Keys: detected; Find TLS private key files: detected",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1564.001",
+      "score": 100,
+      "comment": "Create a hidden file in a hidden directory: detected",
+      "enabled": true,
+      "showSubtechniques": true
+    }
+  ],
+  "gradient": {
+    "colors": [
+      "#e5534b",
+      "#e8b339",
+      "#57ab5a"
+    ],
+    "minValue": 0,
+    "maxValue": 100
+  },
+  "legendItems": [
+    {
+      "label": "Detected with correct technique",
+      "color": "#57ab5a"
+    },
+    {
+      "label": "Alerted, technique not mapped",
+      "color": "#e8b339"
+    },
+    {
+      "label": "Missed",
+      "color": "#e5534b"
+    }
+  ]
+}

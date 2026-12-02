@@ -1,0 +1,14 @@
+[Unit]
+Description=Workstation host firewall (nftables table inet homelab_host)
+Before=network-pre.target docker.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nft -f /home/unskilledone/homelab/host/firewall/homelab-host.nft
+ExecStop=/usr/bin/nft delete table inet homelab_host
+ExecReload=/usr/bin/nft -f /home/unskilledone/homelab/host/firewall/homelab-host.nft
+
+[Install]
+WantedBy=multi-user.target

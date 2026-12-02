@@ -109,6 +109,19 @@ sudo cp systemd/system/restic-backup.* /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now restic-backup.timer
 ```
 
+### Host firewall
+
+`host/firewall/homelab-host.nft` keeps the Wi-Fi uplink untrusted: it only lets in DHCP, Tailscale, mDNS/WS-Discovery and Steam streaming, and stops new connections from it to published containers except the ShadowPot honeypot on 2222. The sensor LAN (`enp4s0`), Tailscale, the CTF VPN (`tun0`) and Docker bridges are trusted. It manages only its own table, so Docker's and NetworkManager's rules are untouched. Drops are logged (rate-limited) with the prefix `host-fw drop`.
+
+```bash
+sudo cp systemd/system/host-firewall.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now host-firewall.service
+sudo install -Dm644 host/resolved/no-llmnr.conf /etc/systemd/resolved.conf.d/no-llmnr.conf
+sudo systemctl restart systemd-resolved
+```
+
+Turn it off with `sudo systemctl stop host-firewall`. After editing the ruleset, `sudo systemctl reload host-firewall`.
+
 ## Single sign-on
 
 Authentik runs at `https://auth.lab`. Its blueprints create a forward-auth provider for every `*.lab` app and require MFA (passkey or TOTP) on login, so first sign-in as `akadmin` asks you to enrol a second factor. The bootstrap password is in the encrypted auth secrets:

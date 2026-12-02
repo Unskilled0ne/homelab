@@ -1,0 +1,48 @@
+#!/usr/sbin/nft -f
+# Host firewall for the workstation. Manages only its own table, so Docker's
+# and NetworkManager's rules are left alone. Loaded by host-firewall.service.
+#
+# Trusted: loopback, the sensor LAN (enp4s0), Tailscale, the CTF VPN (tun0)
+# and Docker bridges. Everything else (the Wi-Fi uplink) is untrusted.
+
+table inet homelab_host
+delete table inet homelab_host
+
+table inet homelab_host {
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		ct state established,related accept
+		ct state invalid drop
+
+		iifname "lo" accept
+		iifname { "enp4s0", "tailscale0", "tun0", "docker0" } accept
+		iifname "br-*" accept
+
+		meta l4proto { icmp, ipv6-icmp } accept
+
+		udp dport { 68, 546 } accept               # DHCP / DHCPv6 replies
+		udp dport 41641 accept                     # Tailscale direct connections
+		udp dport { 5353, 3702 } accept            # mDNS and WS-Discovery (device/share discovery)
+		udp dport 27031-27036 accept               # Steam in-home streaming
+		tcp dport 27036 accept
+
+		limit rate 5/minute burst 10 packets log prefix "host-fw drop in: " level info
+	}
+
+	# Docker publishes ports through DNAT + FORWARD, which never reaches the
+	# input chain above. Stop untrusted networks opening new connections to
+	# containers, except the ShadowPot honeypot, which is meant to be hit.
+	chain forward {
+		type filter hook forward priority filter - 1; policy accept;
+
+		iifname { "lo", "enp4s0", "tailscale0", "tun0", "docker0" } return
+		iifname "br-*" return
+		ct state != new return
+
+		tcp dport 2222 return
+
+		limit rate 5/minute burst 10 packets log prefix "host-fw drop fwd: " level info
+		drop
+	}
+}

@@ -13,6 +13,14 @@ services:
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/data:/app/data
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/quarantine:/app/quarantine
       - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/config.yaml:/app/config.yaml:ro
+    environment:
+      - SOAR_API_TOKEN=${SHADOWPOT_SOAR_TOKEN:?set SHADOWPOT_SOAR_TOKEN}
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     networks:
       - default
       - homelab-net
@@ -30,6 +38,10 @@ services:
     environment:
       - SOAR_API_TOKENS=${SOAR_API_TOKENS:?set SOAR_API_TOKENS}
       - SOAR_PROXY_SECRET=${SOAR_PROXY_SECRET:?set SOAR_PROXY_SECRET}
+      - ADGUARD_PASSWORD=${ADGUARD_PASSWORD:?set ADGUARD_PASSWORD}
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:

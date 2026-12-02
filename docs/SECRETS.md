@@ -11,7 +11,7 @@ Each stack keeps its encrypted dotenv file next to its compose file:
 | `docker/auth/secrets.enc.env` | `PG_PASS`, `AUTHENTIK_SECRET_KEY`, `AUTHENTIK_BOOTSTRAP_PASSWORD` |
 | `docker/monitoring/secrets.enc.env` | `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` |
 | `docker/services/secrets.enc.env` | `CROWDSEC_BOUNCER_KEY`, `SOAR_PROXY_SECRET` |
-| `docker/security/secrets.enc.env` | `SOAR_API_TOKENS` (Wazuh, Pi), `SOAR_PROXY_SECRET` |
+| `docker/security/secrets.enc.env` | `SOAR_API_TOKENS` (Wazuh, Pi, ShadowPot), `SOAR_PROXY_SECRET`, `SHADOWPOT_SOAR_TOKEN`, `ADGUARD_PASSWORD` (AdGuard Home admin, used by the SOAR DNS sinkhole) |
 | `docker/intel/secrets.enc.env` | OpenCTI admin, token and encryption key, MinIO, RabbitMQ, connector IDs |
 | `ansible/secrets.enc.yaml` | `soar_api_token` for the Pi forwarder (read with `community.sops`) |
 

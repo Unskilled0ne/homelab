@@ -1,0 +1,16 @@
+[Unit]
+Description=Specimen: analyse malware captured by ShadowPot
+Documentation=https://github.com/Unskilled0ne/specimen
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/specimen/specimen.env
+ExecStart=%h/.local/share/specimen/venv/bin/specimen watch
+Restart=on-failure
+RestartSec=30
+Nice=10
+
+[Install]
+WantedBy=default.target

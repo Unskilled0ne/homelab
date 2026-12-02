@@ -71,6 +71,43 @@
         state: started
         enabled: true
 
+    # Suricata loads the full ET Open ruleset maintained by suricata-update
+    # (53k rules, zero kernel drops on this sensor). The pi4-ndr pruned-ruleset
+    # updater targets a file Suricata does not load, so it stays off here.
+    - name: Ensure suricata-update refreshes the ruleset daily
+      ansible.builtin.systemd:
+        name: suricata-update.timer
+        state: started
+        enabled: true
+
+    - name: Disable the redundant pruned-ruleset updater
+      ansible.builtin.systemd:
+        name: pi4-ndr-rules-update.timer
+        state: stopped
+        enabled: false
+
+    # Kernel device names (sdb/sdc) can swap between boots; mount by filesystem UUID.
+    - name: Mount the loot disk by UUID
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: '^\S+\s+/loot\s'
+        line: "UUID=23d838ef-07fc-4dbf-a461-d2af537f1a18 /loot ext4 defaults,noatime,nofail 0 2"
+        backup: true
+
+    - name: Mount the vault disk by UUID
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: '^\S+\s+/vault\s'
+        line: "UUID=638c9df3-c66d-45f4-9ed5-f72290322a49 /vault ext4 defaults,noatime,nofail 0 2"
+        backup: true
+
+    # Both disks sit behind USB bridges that do not pass SMART through.
+    - name: Disable smartd, which has no SMART-capable disk to watch
+      ansible.builtin.systemd:
+        name: smartmontools
+        state: stopped
+        enabled: false
+
     - name: Ensure Zeek network monitor service is active and enabled
       ansible.builtin.systemd:
         name: zeek

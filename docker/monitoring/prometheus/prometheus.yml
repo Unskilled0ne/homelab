@@ -43,6 +43,10 @@ scrape_configs:
     static_configs:
       - targets: ['falco:8765']
 
+  - job_name: nightjar
+    static_configs:
+      - targets: ["nightjar:9310"]
+
   - job_name: doco-cd
     static_configs:
       - targets: ['doco-cd:9120']

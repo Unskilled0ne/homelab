@@ -1,0 +1,135 @@
+<!-- nightjar eBPF sensor alerts (https://github.com/Unskilled0ne/nightjar). -->
+<group name="nightjar,ebpf,">
+
+  <rule id="100800" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="sensor">^nightjar$</field>
+    <description>nightjar eBPF sensor event</description>
+  </rule>
+
+  <rule id="100801" level="14">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ001$</field>
+    <field name="rule.severity">^critical$</field>
+    <description>nightjar NJ001: Reverse shell: shell with a network socket on stdio: $(message)</description>
+    <mitre>
+      <id>T1059.004</id>
+      <id>T1071</id>
+    </mitre>
+  </rule>
+
+  <rule id="100802" level="14">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ002$</field>
+    <field name="rule.severity">^critical$</field>
+    <description>nightjar NJ002: Fileless execution from an anonymous memory file: $(message)</description>
+    <mitre>
+      <id>T1620</id>
+      <id>T1027</id>
+    </mitre>
+  </rule>
+
+  <rule id="100803" level="14">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ003$</field>
+    <field name="rule.severity">^critical$</field>
+    <description>nightjar NJ003: Privilege escalation to root outside exec (exploit pattern): $(message)</description>
+    <mitre>
+      <id>T1068</id>
+    </mitre>
+  </rule>
+
+  <rule id="100804" level="8">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ003$</field>
+    <field name="rule.severity">^medium$</field>
+    <description>nightjar NJ003: Root regained through the saved set-user-ID: $(message)</description>
+    <mitre>
+      <id>T1068</id>
+    </mitre>
+  </rule>
+
+  <rule id="100805" level="12">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ004$</field>
+    <field name="rule.severity">^high$</field>
+    <description>nightjar NJ004: Kernel module load: $(message)</description>
+    <mitre>
+      <id>T1547.006</id>
+      <id>T1014</id>
+    </mitre>
+  </rule>
+
+  <rule id="100806" level="8">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ004$</field>
+    <field name="rule.severity">^medium$</field>
+    <description>nightjar NJ004: Kernel module load by modprobe or udev: $(message)</description>
+    <mitre>
+      <id>T1547.006</id>
+    </mitre>
+  </rule>
+
+  <rule id="100807" level="14">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ005$</field>
+    <field name="rule.severity">^critical$</field>
+    <description>nightjar NJ005: Process memory written through ptrace: $(message)</description>
+    <mitre>
+      <id>T1055.008</id>
+    </mitre>
+  </rule>
+
+  <rule id="100808" level="12">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ005$</field>
+    <field name="rule.severity">^high$</field>
+    <description>nightjar NJ005: Process attached to another with ptrace: $(message)</description>
+    <mitre>
+      <id>T1055.008</id>
+    </mitre>
+  </rule>
+
+  <rule id="100809" level="4">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ005$</field>
+    <field name="rule.severity">^low$</field>
+    <description>nightjar NJ005: Debugger or anti-debugging ptrace: $(message)</description>
+    <mitre>
+      <id>T1622</id>
+    </mitre>
+  </rule>
+
+  <rule id="100810" level="8">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ006$</field>
+    <field name="rule.severity">^medium$</field>
+    <description>nightjar NJ006: Binary executed from a world-writable directory: $(message)</description>
+    <mitre>
+      <id>T1204.002</id>
+      <id>T1036</id>
+    </mitre>
+  </rule>
+
+  <rule id="100811" level="8">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ007$</field>
+    <field name="rule.severity">^medium$</field>
+    <description>nightjar NJ007: BPF program loaded by an unexpected process: $(message)</description>
+    <mitre>
+      <id>T1014</id>
+    </mitre>
+  </rule>
+
+  <rule id="100812" level="12">
+    <if_sid>100800</if_sid>
+    <field name="rule.id">^NJ008$</field>
+    <field name="rule.severity">^high$</field>
+    <description>nightjar NJ008: Shell opened an outbound connection: $(message)</description>
+    <mitre>
+      <id>T1071</id>
+      <id>T1059.004</id>
+    </mitre>
+  </rule>
+
+</group>

@@ -1,0 +1,18 @@
+# Alerts as nightjar writes them (taken from its end-to-end test run).
+- name: Reverse shell
+  location: /host/var/log/nightjar/alerts.jsonl
+  expect_rule: 100801
+  expect_level: 14
+  log: '{"@timestamp":"2026-12-02T02:50:13.1Z","sensor":"nightjar","event":{"kind":"alert","type":"exec"},"rule":{"id":"NJ001","name":"Reverse shell: shell with a network socket on stdio","severity":"critical","mitre":["T1059.004","T1071"]},"message":"/usr/bin/bash started with fd 0 connected to 203.0.113.5:4444 (parent /usr/bin/python3)","process":{"pid":4242,"ppid":4241,"name":"bash","executable":"/usr/bin/bash","args":["bash","-i"],"uid":0,"euid":0,"parent":{"pid":4241,"executable":"/usr/bin/python3","args":null}}}'
+
+- name: Privilege escalation via saved uid stays medium
+  location: /host/var/log/nightjar/alerts.jsonl
+  expect_rule: 100804
+  expect_level: 8
+  log: '{"@timestamp":"2026-12-02T02:50:14.1Z","sensor":"nightjar","event":{"kind":"alert","type":"creds"},"rule":{"id":"NJ003","name":"Privilege escalation to root outside exec","severity":"medium","mitre":["T1068"]},"message":"effective uid regained 0 through the saved set-user-ID: uid 1000/euid 1000/suid 0 -> uid 0/euid 0","process":{"pid":77,"ppid":1,"name":"python3","executable":"/usr/local/bin/python3.12","args":null,"uid":1000,"euid":1000,"parent":{"pid":1,"executable":"","args":null}}}'
+
+- name: ptrace code injection
+  location: /host/var/log/nightjar/alerts.jsonl
+  expect_rule: 100807
+  expect_level: 14
+  log: '{"@timestamp":"2026-12-02T02:50:15.1Z","sensor":"nightjar","event":{"kind":"alert","type":"ptrace"},"rule":{"id":"NJ005","name":"Process memory written through ptrace","severity":"critical","mitre":["T1055.008"]},"message":"evil PTRACE_POKEDATA pid 812: code injection","process":{"pid":900,"ppid":1,"name":"evil","executable":"/tmp/evil","args":["/tmp/evil"],"uid":0,"euid":0,"parent":{"pid":1,"executable":"/usr/lib/systemd/systemd","args":null}}}'

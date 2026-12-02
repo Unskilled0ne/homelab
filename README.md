@@ -181,6 +181,7 @@ Detections are code, and every change to them is tested.
 
 - **Falco** (`docker/security/falco/`) watches every container syscall through modern eBPF. Nine custom rules cover cron persistence, account creation, setuid and file capabilities, history tampering, base64 staging, obfuscated shells and hidden files, each tagged with its ATT&CK technique. Events reach Wazuh through the workstation agent and Loki through Alloy.
 - **Wazuh rules** (`config/wazuh_rules/`) grade Falco events by priority and attach ATT&CK IDs so they appear in Wazuh's MITRE dashboard; Zeek notices from the Pi are mapped the same way.
+- **Sigma rules** (`config/wazuh_rules/sigma_shadowpot_rules.xml`) are compiled by [detection-forge](https://github.com/Unskilled0ne/detection-forge) from 109 SigmaHQ Linux rules and 5 custom honeypot rules, and run against every command typed in ShadowPot (shipped by the workstation agent). `scripts/sync-sigma-rules.sh` copies the compiled rules in and stamps the forge commit; every compiled branch is proven in a real Wazuh engine before it ships.
 - **Detection tests** (`detections/tests/`) replay sample events through a throwaway Wazuh 4.14.11 manager and assert the exact rule and level; `detections/fim/` does the same for file-integrity rules with real files. CI runs them on every push alongside `falco -V`.
 
 ```bash

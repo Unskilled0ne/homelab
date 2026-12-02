@@ -47,6 +47,7 @@ services:
       - ./config/wazuh_rules/falco_rules.xml:/wazuh-config-mount/etc/rules/falco_rules.xml
       - ./config/wazuh_rules/suricata_rules.xml:/wazuh-config-mount/etc/rules/suricata_rules.xml
       - ./config/wazuh_rules/specimen_rules.xml:/wazuh-config-mount/etc/rules/specimen_rules.xml
+      - ./config/wazuh_rules/sigma_shadowpot_rules.xml:/wazuh-config-mount/etc/rules/sigma_shadowpot_rules.xml
       # Hash list maintained by Specimen, copied in at start-up. Live updates go through
       # scripts/specimen-wazuh-reload.sh, so the manager never writes to a host directory.
       - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/specimen/wazuh/specimen-malware:/wazuh-config-mount/etc/lists/specimen/specimen-malware:ro
@@ -126,6 +127,10 @@ services:
       - ./config/wazuh_agent/ossec.conf:/wazuh-config-mount/etc/ossec.conf
       - /etc:/host/etc:ro
       - /var/log:/host/var/log:ro
+      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/logs:/host/shadowpot:ro
+      # Keeps client.keys: without it a recreated agent re-enrols under the same name
+      # and the manager rejects it as a duplicate, leaving the workstation unmonitored.
+      - wazuh_agent_etc:/var/ossec/etc
     depends_on:
       - wazuh.manager
 
@@ -135,6 +140,7 @@ networks:
     external: true
 
 volumes:
+  wazuh_agent_etc:
   wazuh_api_configuration:
   wazuh_etc:
   wazuh_logs:

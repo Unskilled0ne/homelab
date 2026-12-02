@@ -14,6 +14,13 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # Major bumps on stateful images need a planned data migration, not an
+    # auto-PR (a Postgres major won't start on an old data dir). Hold them.
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "louislam/uptime-kuma"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /docker/range/target

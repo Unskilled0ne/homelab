@@ -136,6 +136,10 @@ Prometheus rules in `docker/monitoring/prometheus/rules/` cover unreachable targ
 | `andre-of-astora` | Doco-CD deployments and GitOps alerts |
 | `estus-flask` | Every backup run and backup alerts |
 | `oolacile-arena` | Attack-range coverage runs and detection regressions |
+| `bell-of-awakening` | Lernie: a new CVE tied to an active bug-bounty program |
+| `boss-soul` | Lernie: hunter write-up and PoC links |
+| `undead-burg` | Lernie: per-scan CVE summary |
+| `the-abyss` | Lernie: its own errors |
 
 Create one webhook per channel and store each URL under the channel's name:
 

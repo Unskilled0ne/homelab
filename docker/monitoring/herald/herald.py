@@ -34,6 +34,10 @@ CHANNELS = {
     "andre-of-astora": (0x8A8A8A, "The forge of Andre"),
     "estus-flask": (0xE0A030, "Estus restored"),
     "oolacile-arena": (0x5A3A8A, "Oolacile Arena"),
+    "bell-of-awakening": (0xC9A227, "A bell tolls in the distance"),
+    "boss-soul": (0x9B59B6, "Great Soul claimed"),
+    "undead-burg": (0x6B7280, "The Undead Burg stirs"),
+    "the-abyss": (0x1B1B2A, "The Abyss stirs"),
 }
 FAILURE_COLOUR = 0x8B0000
 

@@ -1,4 +1,8 @@
-"""OpenCTI external-import connector: publish ShadowPot attacker IPs as STIX indicators."""
+"""OpenCTI external-import connector: publish ShadowPot attacker IPs as STIX indicators.
+
+It also imports the STIX bundles Specimen writes for each analysed honeypot payload
+(malware, file hashes, C2 addresses, ATT&CK techniques) from SPECIMEN_OUTBOX.
+"""
 
 import datetime as dt
 import ipaddress
@@ -108,6 +112,7 @@ class ShadowPotConnector:
         self.interval = int(os.environ.get("SHADOWPOT_INTERVAL", "300"))
         self.score = int(os.environ.get("SHADOWPOT_SCORE", "60"))
         self.herald_url = os.environ.get("HERALD_URL", "")
+        self.outbox = os.environ.get("SPECIMEN_OUTBOX", "")
 
     def read_new_lines(self, offset):
         with open(self.log_path, encoding="utf-8") as handle:
@@ -118,12 +123,34 @@ class ShadowPotConnector:
             lines = handle.readlines()
             return lines, handle.tell()
 
+    def import_specimen(self, state):
+        """Send every Specimen bundle newer than the last one imported."""
+        if not self.outbox or not os.path.isdir(self.outbox):
+            return
+        last = state.get("specimen_mtime", 0.0)
+        bundles = sorted(
+            (entry.stat().st_mtime, entry.path)
+            for entry in os.scandir(self.outbox)
+            if entry.name.endswith(".json") and entry.is_file() and entry.stat().st_mtime > last
+        )
+        for mtime, path in bundles:
+            with open(path, encoding="utf-8") as handle:
+                bundle = handle.read()
+            work_id = self.helper.api.work.initiate_work(
+                self.helper.connect_id, f"Specimen {os.path.basename(path)[:16]}"
+            )
+            self.helper.send_stix2_bundle(bundle, work_id=work_id, cleanup_inconsistent_bundle=True)
+            self.helper.api.work.to_processed(work_id, f"Specimen analysis {os.path.basename(path)}")
+            state["specimen_mtime"] = mtime
+
     def process(self):
         state = self.helper.get_state() or {}
+        self.import_specimen(state)
         try:
             lines, offset = self.read_new_lines(state.get("offset", 0))
         except FileNotFoundError:
             self.helper.connector_logger.warning(f"{self.log_path} not found")
+            self.helper.set_state(state)
             return
         sources = parse_events(lines)
         if sources:
@@ -134,7 +161,8 @@ class ShadowPotConnector:
             self.helper.send_stix2_bundle(bundle.serialize(), work_id=work_id, cleanup_inconsistent_bundle=True)
             self.helper.api.work.to_processed(work_id, f"{len(sources)} attacker IPs from {len(lines)} events")
             self.announce(sources)
-        self.helper.set_state({"offset": offset})
+        state["offset"] = offset
+        self.helper.set_state(state)
 
     def announce(self, sources):
         if not self.herald_url:

@@ -45,6 +45,10 @@ services:
       - ./config/wazuh_rules/zeek_rules.xml:/wazuh-config-mount/etc/rules/zeek_rules.xml
       - ./config/wazuh_rules/falco_rules.xml:/wazuh-config-mount/etc/rules/falco_rules.xml
       - ./config/wazuh_rules/suricata_rules.xml:/wazuh-config-mount/etc/rules/suricata_rules.xml
+      - ./config/wazuh_rules/specimen_rules.xml:/wazuh-config-mount/etc/rules/specimen_rules.xml
+      # Hash list maintained by Specimen, copied in at start-up. Live updates go through
+      # scripts/specimen-wazuh-reload.sh, so the manager never writes to a host directory.
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/specimen/wazuh/specimen-malware:/wazuh-config-mount/etc/lists/specimen/specimen-malware:ro
       - ./config/wazuh_integrations/custom-aegis-soar:/wazuh-config-mount/integrations/custom-aegis-soar:ro
       - ./config/wazuh_integrations/custom-aegis-soar.py:/wazuh-config-mount/integrations/custom-aegis-soar.py:ro
       - ./config/wazuh_integrations/custom-aegis-soar:/wazuh-config-mount/integrations/custom-herald:ro

@@ -13,12 +13,11 @@ digest, pulled by Doco-CD. Reached at `https://lernie.lab` behind Authentik.
 ## Go-live checklist
 This stack is dormant until these are done; the app runs dry by default.
 
-1. **DNS**: point `lernie.lab` at Traefik (as the other `*.lab` hosts).
-2. **Authentik**: create a Proxy Provider + Application for `lernie.lab` so the
-   `authentik` forward-auth middleware lets you in (as for the other apps).
-3. **Host can pull the image**: the `lernie` package is private, so the Docker
-   daemon on the host needs `docker login ghcr.io` with a token that has
-   `read:packages` (or make the package public).
+1. **DNS**: add `lernie.lab` to the `127.0.0.1 … .lab` line in `/etc/hosts`.
+2. **Authentik**: done in `docker/auth/blueprints/forward-auth.yaml` (provider,
+   application and embedded-outpost binding); applied when the auth stack syncs.
+3. **Image pull**: make the `lernie` GHCR package public (as shadowpot and
+   aegis-soar are). The homelab Trivy scan also needs it public.
 4. **Secrets** (`secrets.enc.env`, SOPS): `LERNIE_SECRET_KEY` and
    `LERNIE_DB_PASSWORD` are generated. Add `LERNIE_LLM_API_KEY` (Anthropic) for
    write-ups, `LERNIE_HACKERONE_USER`/`TOKEN` for program sync, optionally

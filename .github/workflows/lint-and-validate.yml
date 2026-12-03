@@ -86,10 +86,21 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
 
+      # Key alerts by image name, not tag or digest, so a version bump closes
+      # the alerts it fixes instead of leaving the old tag's set open forever.
+      - name: Alert category
+        id: category
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          name="${IMAGE%%@*}"
+          [[ "${name##*/}" == *:* ]] && name="${name%:*}"
+          echo "name=trivy/$name" >> "$GITHUB_OUTPUT"
+
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy.sarif
-          category: ${{ matrix.image }}
+          category: ${{ steps.category.outputs.name }}
 
   detections:
     name: Detection rules

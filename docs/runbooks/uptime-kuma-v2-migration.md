@@ -12,3 +12,9 @@ major bump (`.github/dependabot.yml`); migrate when you choose:
 4. Verify monitors, status pages and notifications still work; re-check any
    API integrations (the v2 API differs from v1).
 5. If it goes wrong, restore the volume backup and revert the tag.
+
+## Done 2026-12-03 (1.23.17 → 2.5.13)
+Pre-upgrade backup of the stopped data volume:
+`~/.local/state/homelab/dumps/uptime-kuma-1.23.17-20261203-0210.tar.gz`.
+Rollback: stop the container, restore the archive into
+`monitoring_uptime-kuma-data`, and pin `louislam/uptime-kuma:1.23.17` again.

@@ -5,6 +5,7 @@ updates:
       - /docker/ai
       - /docker/auth
       - /docker/gitops
+      - /docker/intel
       - /docker/monitoring
       - /docker/security
       - /docker/services

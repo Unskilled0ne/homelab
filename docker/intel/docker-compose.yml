@@ -19,7 +19,7 @@ services:
       retries: 3
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
     restart: unless-stopped
     environment:
       - discovery.type=single-node

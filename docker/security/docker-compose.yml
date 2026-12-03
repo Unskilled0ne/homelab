@@ -2,7 +2,7 @@ name: security
 
 services:
   shadowpot:
-    image: ghcr.io/unskilled0ne/shadowpot:sha-88f91f9c277ebb3149aacc81243d52fcf93303bc@sha256:a8da99d4205936320098e055b67a6a9574fb0a8c615e7a9a664e875a7e415f57
+    image: ghcr.io/unskilled0ne/shadowpot:sha-88f91f9c277ebb3149aacc81243d52fcf93303bc@sha256:bd36edc3560507fbe244e446b4f526d9b29e2e8cf159c29bddb0c8a7cd5ec768
     container_name: shadowpot
     restart: unless-stopped
     ports:

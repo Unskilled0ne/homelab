@@ -132,6 +132,37 @@ sops decrypt docker/auth/secrets.enc.env | grep BOOTSTRAP
 
 Add `auth.lab` and `alertmanager.lab` to AdGuard Home's DNS rewrites if `*.lab` is not already wildcarded. Every service keeps its `127.0.0.1` port as a break-glass path that bypasses SSO.
 
+## Network visibility
+
+Two Grafana dashboards (folder **Network**, provisioned from
+`docker/monitoring/grafana/provisioning/dashboards/`) show what each device on the
+network is doing:
+
+- **Network — Devices** lists every device by client IP with its DNS query volume,
+  the busiest and most-blocked domains, and queries-per-minute over time. Click a
+  row to drill into one device.
+- **Network — Device** shows, for the selected device, every domain it looked up
+  (with a timeline), its top domains, the TLS server names and destinations it
+  connected to, its Suricata alerts, and its raw connections.
+
+Data reaches Loki from two feeds, both read-only:
+
+- **AdGuard Home's DNS query log**, tailed by the workstation's Alloy from the
+  `services_adguard-work` volume (`job="adguard-dns"`, one label: `client`). This
+  is the feed that sees every device, and it populates once the network's DHCP
+  hands out AdGuard as the resolver. HTTPS means you see the domain and time of
+  each lookup, not the page or any search terms.
+- **The Pi sensor's Zeek and Suricata logs**, tailed by Alloy on the Pi
+  (installed by `pi-setup.yml`) and pushed to Loki over the direct `enp4s0` cable
+  (`10.42.0.1:3100`). The Zeek connection/TLS panels and the Suricata alert panel
+  fill in once the sensor actually sees house traffic — today it only sees the
+  PC↔Pi link, so it needs a mirror-port (SPAN) switch between the router and the
+  rest of the network, with the Pi on the mirror port. Raw packet capture and
+  search (Arkime) is a planned follow-up that also depends on that switch.
+
+The monitoring stack reads AdGuard's log volume, so it depends on the `services`
+stack having created `services_adguard-work`.
+
 ## Alerting
 
 Prometheus rules in `docker/monitoring/prometheus/rules/` cover unreachable targets (including the Pi sensor), unhealthy or stopped containers, low and fast-filling disks, failed or stale backups, failed offsite copies and Doco-CD deployment errors. Alertmanager hands them to Herald (`docker/monitoring/herald`), a small relay that also receives Wazuh alerts, CrowdSec bans, Doco-CD deployments, backup results, attack-range runs and new OpenCTI indicators, and posts each to its channel on a Dark Souls themed Discord server:

@@ -61,3 +61,44 @@ loki.source.docker "containers" {
   labels        = {job = "docker"}
   forward_to    = [loki.write.default.receiver]
 }
+
+// Per-device DNS visibility: AdGuard Home writes one JSON object per query to
+// querylog.json in its work volume (mounted read-only at /adguard). Each line
+// carries the client IP (IP), the queried name (QH), the type (QT) and the
+// filtering verdict (Result.IsFiltered). Every house device that uses AdGuard
+// as its resolver shows up here, so this is the feed the Devices dashboards
+// read. The raw JSON is kept as the log line; the client IP becomes a label so
+// a single device can be selected cheaply. Only the client label is indexed,
+// to keep cardinality bounded by the number of devices on the network.
+local.file_match "adguard_dns" {
+  path_targets = [{"__path__" = "/adguard/data/querylog.json", "job" = "adguard-dns"}]
+}
+
+loki.source.file "adguard_dns" {
+  targets    = local.file_match.adguard_dns.targets
+  forward_to = [loki.process.adguard_dns.receiver]
+}
+
+loki.process "adguard_dns" {
+  stage.json {
+    expressions = {
+      client = "IP",
+      ts     = "T",
+    }
+  }
+
+  stage.timestamp {
+    source = "ts"
+    format = "RFC3339Nano"
+  }
+
+  stage.labels {
+    values = {client = ""}
+  }
+
+  stage.static_labels {
+    values = {job = "adguard-dns"}
+  }
+
+  forward_to = [loki.write.default.receiver]
+}

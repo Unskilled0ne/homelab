@@ -86,6 +86,10 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:3100:3100"
+      # Reachable by the Pi sensor over the direct enp4s0 cable (10.42.0.0/24,
+      # a point-to-point link that carries only PC<->Pi traffic) so its Alloy
+      # can push Zeek and Suricata logs. Same exposure pattern as aegis-soar.
+      - "10.42.0.1:3100:3100"
     volumes:
       - loki-data:/loki
     command: -config.file=/etc/loki/local-config.yaml
@@ -101,6 +105,8 @@ services:
       - alloy-data:/var/lib/alloy/data
       - /var/log:/var/log:ro
       - /etc/machine-id:/etc/machine-id:ro
+      # AdGuard Home's query log, read-only, for the per-device DNS feed.
+      - adguard-work:/adguard:ro
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -179,3 +185,8 @@ volumes:
   loki-data:
   alloy-data:
   uptime-kuma-data:
+  # AdGuard Home's work volume, owned by the services compose project; mounted
+  # read-only into Alloy to tail the DNS query log.
+  adguard-work:
+    external: true
+    name: services_adguard-work

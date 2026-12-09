@@ -24,6 +24,11 @@
       ansible.builtin.systemd:
         name: zeek
         state: restarted
+
+    - name: Restart alloy
+      ansible.builtin.systemd:
+        name: alloy
+        state: restarted
   tasks:
     - name: Ensure required packages are installed
       ansible.builtin.apt:
@@ -223,3 +228,124 @@
         state: started
         enabled: true
         daemon_reload: true
+
+    # --- Per-device network visibility --------------------------------------
+    # Grafana Alloy tails Zeek's JSON logs and Suricata's EVE output and pushes
+    # them to Loki on the workstation (10.42.0.1:3100, the direct enp4s0 cable).
+    # The Devices and per-device dashboards in docker/monitoring/grafana read
+    # from that feed. This adds no live traffic and changes no detection.
+    - name: Add Grafana apt repository
+      ansible.builtin.deb822_repository:
+        name: grafana
+        types: [deb]
+        uris: https://apt.grafana.com
+        suites: [stable]
+        components: [main]
+        signed_by: https://apt.grafana.com/gpg.key
+        install_python_debian: true
+
+    - name: Install Grafana Alloy and the ACL tooling it needs to read the logs
+      ansible.builtin.apt:
+        name:
+          - alloy
+          - acl
+        state: present
+        update_cache: true
+
+    - name: Grant the Alloy service read access to the Zeek and Suricata logs
+      # Alloy runs as its own unprivileged user; a recursive and default ACL
+      # lets it read existing and future log files without widening their mode
+      # or running the shipper as root.
+      ansible.builtin.command:
+        cmd: "setfacl -R -m u:alloy:rX -m d:u:alloy:rX {{ item }}"
+      loop:
+        - /var/log/zeek
+        - /var/log/suricata
+      changed_when: false
+
+    - name: Deploy the Alloy log-shipping configuration
+      ansible.builtin.copy:
+        dest: /etc/alloy/config.alloy
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          loki.write "pc" {
+            endpoint {
+              url = "http://10.42.0.1:3100/loki/api/v1/push"
+            }
+          }
+
+          // Zeek writes newline-delimited JSON, one file per protocol, into
+          // /var/log/zeek. The log type is taken from the filename into the
+          // "ztype" label; the device that opened the connection (id.orig_h)
+          // becomes the "client" label so a single host can be selected on the
+          // detail dashboard. The raw JSON is kept as the log line, so every
+          // Zeek field stays queryable with `| json` at read time.
+          local.file_match "zeek" {
+            path_targets = [{"__path__" = "/var/log/zeek/*.log", host = "scaleless", job = "zeek"}]
+          }
+
+          discovery.relabel "zeek" {
+            targets = local.file_match.zeek.targets
+
+            rule {
+              source_labels = ["__path__"]
+              regex         = ".*/([a-z0-9_]+)\\.log"
+              target_label  = "ztype"
+            }
+          }
+
+          loki.source.file "zeek" {
+            targets    = discovery.relabel.zeek.output
+            forward_to = [loki.process.zeek.receiver]
+          }
+
+          loki.process "zeek" {
+            stage.json {
+              expressions = {client = "\"id.orig_h\""}
+            }
+
+            stage.labels {
+              values = {client = ""}
+            }
+
+            forward_to = [loki.write.pc.receiver]
+          }
+
+          // Suricata EVE output, so IDS alerts for a device show on its detail
+          // page. src_ip is labelled as the client; event_type as "etype" to
+          // separate alerts from flow records.
+          local.file_match "suricata" {
+            path_targets = [{"__path__" = "/var/log/suricata/eve.json", host = "scaleless", job = "suricata"}]
+          }
+
+          loki.source.file "suricata" {
+            targets    = local.file_match.suricata.targets
+            forward_to = [loki.process.suricata.receiver]
+          }
+
+          loki.process "suricata" {
+            stage.json {
+              expressions = {
+                client = "src_ip",
+                etype  = "event_type",
+              }
+            }
+
+            stage.labels {
+              values = {
+                client = "",
+                etype  = "",
+              }
+            }
+
+            forward_to = [loki.write.pc.receiver]
+          }
+      notify: Restart alloy
+
+    - name: Ensure the Alloy log shipper is active and enabled
+      ansible.builtin.systemd:
+        name: alloy
+        state: started
+        enabled: true

@@ -43,6 +43,11 @@ scrape_configs:
     static_configs:
       - targets: ['falco:8765']
 
+  - job_name: lernie
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["lernie-web:8000"]
+
   - job_name: nightjar
     static_configs:
       - targets: ["nightjar:9310"]

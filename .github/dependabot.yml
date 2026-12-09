@@ -7,6 +7,7 @@ updates:
       - /docker/gitops
       - /docker/intel
       - /docker/monitoring
+      - /docker/lernie
       - /docker/security
       - /docker/services
       - /docker/security/wazuh-docker/single-node

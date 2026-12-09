@@ -8,6 +8,8 @@ HERALD_URL="${HERALD_URL:-http://127.0.0.1:9095/event}"
 TEXTFILE_DIR="${HOMELAB_STATE:-$HOME/.local/state/homelab}/textfile"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+DUMP_DIR="${HOMELAB_STATE:-$HOME/.local/state/homelab}/dumps"
+
 BACKUP_PATHS=(
     "$REPO_DIR"
     "$HOME/Desktop/Herman"
@@ -16,7 +18,23 @@ BACKUP_PATHS=(
     "$HOME/.config/sops/age"
     "$HOME/.config/restic"
     "$HOME/.config/systemd/user"
+    "$DUMP_DIR"
 )
+
+dump_databases() {
+    # Lernie's Postgres lives in a Docker volume, so dump it to a backed-up
+    # path. No-op when the container isn't running (e.g. before deploy).
+    mkdir -p "$DUMP_DIR"
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx lernie-postgres; then
+        echo "[+] Dumping lernie Postgres"
+        if docker exec lernie-postgres pg_dump -U lernie -d lernie > "$DUMP_DIR/lernie.sql.tmp" 2>/dev/null; then
+            mv -f "$DUMP_DIR/lernie.sql.tmp" "$DUMP_DIR/lernie.sql"
+        else
+            echo "[-] lernie dump failed" >&2
+            rm -f "$DUMP_DIR/lernie.sql.tmp"
+        fi
+    fi
+}
 
 started_at="$(date +%s)"
 offsite_rc=""
@@ -80,12 +98,14 @@ on_exit() {
 trap on_exit EXIT
 ping_healthcheck start
 
+echo "[+] Backup started $(date -Is)"
+dump_databases
+
 existing=()
 for p in "${BACKUP_PATHS[@]}"; do
     [[ -e "$p" ]] && existing+=("$p")
 done
 
-echo "[+] Backup started $(date -Is)"
 restic backup "${existing[@]}" \
     --exclude-caches \
     --exclude='**/venv' \

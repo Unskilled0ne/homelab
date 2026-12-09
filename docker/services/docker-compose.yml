@@ -89,7 +89,7 @@ services:
       - docker-socket-proxy
 
   homepage:
-    image: ghcr.io/gethomepage/homepage:v2.8.0
+    image: ghcr.io/gethomepage/homepage:v2.9.1
     container_name: homepage
     restart: unless-stopped
     ports:
@@ -109,7 +109,7 @@ services:
       - docker-socket-proxy
 
   adguardhome:
-    image: adguard/adguardhome:v1.0.0
+    image: adguard/adguardhome:v1.0.1
     container_name: adguardhome
     restart: unless-stopped
     ports:

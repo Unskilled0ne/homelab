@@ -197,9 +197,9 @@ The `wazuh.agent` service monitors the workstation (`/etc` integrity, pacman and
 Detections are code, and every change to them is tested.
 
 - **Falco** (`docker/security/falco/`) watches every container syscall through modern eBPF. Nine custom rules cover cron persistence, account creation, setuid and file capabilities, history tampering, base64 staging, obfuscated shells and hidden files, each tagged with its ATT&CK technique. Events reach Wazuh through the workstation agent and Loki through Alloy.
-- **nightjar** (`docker/security/nightjar/`) is a custom eBPF sensor ([source](https://github.com/Unskilled0ne/nightjar)) that watches exec, outbound TCP, credential changes outside exec, module loads, ptrace, memfd execution and BPF program loads. Its JSON alerts are shipped by the workstation agent and graded by `nightjar_rules.xml` (rules 100801-100812, with ATT&CK IDs); Prometheus scrapes its counters. Deployed manually: `docker build -t nightjar:local <nightjar checkout> && docker compose -f docker/security/nightjar/docker-compose.yml up -d`.
+- **nightjar** (`docker/security/nightjar/`) is a custom eBPF sensor ([source](https://github.com/Unskilled0ne/defense-stack/tree/main/nightjar)) that watches exec, outbound TCP, credential changes outside exec, module loads, ptrace, memfd execution and BPF program loads. Its JSON alerts are shipped by the workstation agent and graded by `nightjar_rules.xml` (rules 100801-100812, with ATT&CK IDs); Prometheus scrapes its counters. Deployed manually: `docker build -t nightjar:local <nightjar checkout> && docker compose -f docker/security/nightjar/docker-compose.yml up -d`.
 - **Wazuh rules** (`config/wazuh_rules/`) grade Falco events by priority and attach ATT&CK IDs so they appear in Wazuh's MITRE dashboard; Zeek notices from the Pi are mapped the same way.
-- **Sigma rules** (`config/wazuh_rules/sigma_shadowpot_rules.xml`) are compiled by [detection-forge](https://github.com/Unskilled0ne/detection-forge) from 109 SigmaHQ Linux rules and 5 custom honeypot rules, and run against every command typed in ShadowPot (shipped by the workstation agent). `scripts/sync-sigma-rules.sh` copies the compiled rules in and stamps the forge commit; every compiled branch is proven in a real Wazuh engine before it ships.
+- **Sigma rules** (`config/wazuh_rules/sigma_shadowpot_rules.xml`) are compiled by [detection-forge](https://github.com/Unskilled0ne/defense-stack/tree/main/detection-forge) from 109 SigmaHQ Linux rules and 5 custom honeypot rules, and run against every command typed in ShadowPot (shipped by the workstation agent). `scripts/sync-sigma-rules.sh` copies the compiled rules in and stamps the forge commit; every compiled branch is proven in a real Wazuh engine before it ships.
 - **Detection tests** (`detections/tests/`) replay sample events through a throwaway Wazuh 4.14.11 manager and assert the exact rule and level; `detections/fim/` does the same for file-integrity rules with real files. CI runs them on every push alongside `falco -V`.
 
 ```bash
@@ -223,7 +223,7 @@ docker exec crowdsec cscli decisions list
 
 ### Malware analysis
 
-Every payload an attacker downloads into ShadowPot is analysed by [Specimen](https://github.com/Unskilled0ne/specimen), which runs as the `specimen.service` user unit. For each new capture it:
+Every payload an attacker downloads into ShadowPot is analysed by [Specimen](https://github.com/Unskilled0ne/defense-stack/tree/main/specimen), which runs as the `specimen.service` user unit. For each new capture it:
 
 1. joins the file to the honeypot event that fetched it (URL, attacker IP, session);
 2. runs static analysis and YARA-X;
@@ -234,8 +234,8 @@ Results go to OpenCTI (the ShadowPot connector imports the STIX bundles from `~/
 
 ```bash
 python3 -m venv ~/.local/share/specimen/venv
-~/.local/share/specimen/venv/bin/pip install git+https://github.com/Unskilled0ne/specimen
-docker build -t specimen-sandbox:local https://github.com/Unskilled0ne/specimen.git#main:sandbox
+~/.local/share/specimen/venv/bin/pip install "git+https://github.com/Unskilled0ne/defense-stack#subdirectory=specimen"
+docker build -t specimen-sandbox:local https://github.com/Unskilled0ne/defense-stack.git#main:specimen/sandbox
 mkdir -p ~/.config/specimen ~/.local/state/homelab/specimen/{reports,stix-outbox,wazuh}
 cp systemd/user/specimen.env.example ~/.config/specimen/specimen.env
 echo "$(printf '0%.0s' {1..64}):placeholder" > ~/.local/state/homelab/specimen/wazuh/specimen-malware
@@ -298,8 +298,8 @@ ssh scaleless sudo tailscale set --advertise-tags=tag:sensor
 `aegis-soar` and `shadowpot` publish images to GHCR from their own CI with a BuildKit SBOM, SLSA provenance, a keyless cosign signature and a GitHub build attestation. Verify before switching the security stack from local builds:
 
 ```bash
-cosign verify ghcr.io/unskilled0ne/aegis-soar:latest \
-  --certificate-identity-regexp '^https://github.com/Unskilled0ne/aegis-soar/' \
+cosign verify ghcr.io/unskilled0ne/defense-stack/aegis-soar:latest \
+  --certificate-identity-regexp '^https://github.com/Unskilled0ne/defense-stack/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

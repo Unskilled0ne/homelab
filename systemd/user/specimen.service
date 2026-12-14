@@ -1,6 +1,6 @@
 [Unit]
 Description=Specimen: analyse malware captured by ShadowPot
-Documentation=https://github.com/Unskilled0ne/specimen
+Documentation=https://github.com/Unskilled0ne/defense-stack/tree/main/specimen
 After=docker.service
 Wants=docker.service
 

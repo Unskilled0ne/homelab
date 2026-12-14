@@ -1,4 +1,4 @@
-<!-- nightjar eBPF sensor alerts (https://github.com/Unskilled0ne/nightjar). -->
+<!-- nightjar eBPF sensor alerts (https://github.com/Unskilled0ne/defense-stack/tree/main/nightjar). -->
 <group name="nightjar,ebpf,">
 
   <rule id="100800" level="0">

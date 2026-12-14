@@ -1,0 +1,48 @@
+soar:
+  name: "Aegis-SOAR Orchestrator"
+  version: "1.0.0"
+  environment: "production"
+
+thresholds:
+  phishing_malicious_engines: 3
+  abuseipdb_confidence_score: 75
+  brute_force_failed_attempts: 5
+
+llm:
+  provider: "deterministic"
+  ollama_url: "http://ollama-gateway:11434/api/generate"
+  model: "qwen2.5-coder:7b"
+
+integrations:
+  virustotal:
+    api_key: ""
+  abuseipdb:
+    api_key: ""
+  slack:
+    webhook_url: ""           # or SLACK_WEBHOOK_URL
+  discord:
+    webhook_url: ""           # or DISCORD_WEBHOOK_URL
+  # IP blocks: "simulated", "nftables" (needs NET_ADMIN on the host's
+  # network namespace; see README) or "wazuh" (firewall-drop active response
+  # on Wazuh agents: WAZUH_API_URL, WAZUH_API_USER, WAZUH_API_PASSWORD). Domains go to AdGuard Home when
+  # adguard_url is set.
+  firewall:
+    driver: "simulated"
+    wazuh_agents: "all"       # or a comma-separated agent id list
+    never_block:              # never blocked whatever a verdict says
+      - "127.0.0.0/8"
+      - "::1/128"
+    adguard_url: "http://adguardhome:3000"
+    adguard_user: "admin"
+    adguard_password: ""      # use ADGUARD_PASSWORD instead
+  # "simulated", "okta" (OKTA_ORG_URL, OKTA_API_TOKEN) or "entra"
+  # (ENTRA_TENANT_ID, ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET)
+  identity:
+    driver: "simulated"
+  # "memory" or "thehive" (THEHIVE_URL, THEHIVE_API_KEY, optional THEHIVE_ORGANISATION)
+  cases:
+    driver: "memory"
+
+server:
+  host: "0.0.0.0"
+  port: 8082

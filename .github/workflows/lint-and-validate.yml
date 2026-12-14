@@ -53,6 +53,7 @@ jobs:
           docker run --rm -v "$PWD/docker/monitoring/alloy:/cfg:ro" \
             grafana/alloy:v1.22.0 fmt /cfg/config.alloy > /dev/null
 
+      # Lernie is a private package; its own pipeline scans it.
       - name: Collect images
         id: images
         run: |
@@ -62,7 +63,7 @@ jobs:
               env_file="$dir/secrets.enc.env"
               [[ -f "$env_file" ]] || env_file="docker/security/wazuh-docker/.env.example"
               docker compose -f "$f" --env-file "$env_file" config --images
-            done | grep -vE '^homelab/' | sort -u | jq -R . | jq -sc .
+            done | grep -vE '^(homelab/|ghcr\.io/unskilled0ne/lernie[:@])' | sort -u | jq -R . | jq -sc .
           )"
           echo "images=$images" >> "$GITHUB_OUTPUT"
 

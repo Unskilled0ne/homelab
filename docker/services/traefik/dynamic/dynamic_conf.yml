@@ -84,6 +84,21 @@ http:
       service: soar-service
       middlewares: [crowdsec, authentik, soar-proxy-secret]
       tls: {}
+    lernie-discord-router:
+      # Discord posts button interactions here unauthenticated and the app
+      # verifies them by Ed25519 signature, so this path must bypass Authentik.
+      rule: "Host(`lernie.lab`) && PathPrefix(`/discord/`)"
+      entryPoints: [websecure]
+      service: lernie-service
+      middlewares: [crowdsec]
+      priority: 100
+      tls: {}
+    lernie-router:
+      rule: "Host(`lernie.lab`)"
+      entryPoints: [websecure]
+      service: lernie-service
+      middlewares: [crowdsec, authentik]
+      tls: {}
 
   middlewares:
     crowdsec:
@@ -166,6 +181,10 @@ http:
       loadBalancer:
         servers:
           - url: http://aegis-soar:8000
+    lernie-service:
+      loadBalancer:
+        servers:
+          - url: http://lernie-web:8000
 
   serversTransports:
     insecureTransport:

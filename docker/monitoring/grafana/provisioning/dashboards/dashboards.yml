@@ -11,3 +11,13 @@ providers:
     options:
       path: /etc/grafana/provisioning/dashboards/json
       foldersFromFilesStructure: false
+  - name: lernie
+    orgId: 1
+    folder: Lernie
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/provisioning/dashboards/lernie
+      foldersFromFilesStructure: false

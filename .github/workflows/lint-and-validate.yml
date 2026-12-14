@@ -115,10 +115,13 @@ jobs:
       - run: pip install pyyaml==6.0.3 ruff==0.17.6
 
       - name: Lint Python
-        run: ruff check scripts docker/monitoring/herald docker/intel/connectors/shadowpot docker/security/wazuh-docker/single-node/config/wazuh_integrations/custom-aegis-soar.py
+        run: ruff check scripts docker/monitoring/herald docker/monitoring/census docker/intel/connectors/shadowpot docker/security/wazuh-docker/single-node/config/wazuh_integrations/custom-aegis-soar.py
 
       - name: Test herald routing
         run: python -m unittest discover -s docker/monitoring/herald -v
+
+      - name: Test census inventory
+        run: python -m unittest discover -s docker/monitoring/census -v
 
       - name: Validate Falco rules
         run: |

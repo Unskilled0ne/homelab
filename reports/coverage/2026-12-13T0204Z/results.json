@@ -1,0 +1,192 @@
+[
+  {
+    "technique": "T1003.008",
+    "guid": "3723ab77-c546-403c-8fb4-bb577033b235",
+    "name": "Access /etc/shadow (Local)",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:14.945195+00:00",
+    "finished": "2026-12-13T02:04:15.000157+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1003.008",
+    "guid": "60e860b6-8ae6-49db-ad07-5e73edd88f5d",
+    "name": "Access /etc/passwd (Local)",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:16.045170+00:00",
+    "finished": "2026-12-13T02:04:16.089633+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1049",
+    "guid": "bcf05343-ef1d-4052-8a27-b00c9be42b9f",
+    "name": "System Network Connections Discovery via ss or lsof (Linux/MacOS)",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:17.133730+00:00",
+    "finished": "2026-12-13T02:04:17.195383+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1053.003",
+    "guid": "078e69eb-d9fb-450e-b9d0-2e118217c846",
+    "name": "Cron - Add script to /etc/cron.d folder",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:18.195589+00:00",
+    "finished": "2026-12-13T02:04:18.243385+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1057",
+    "guid": "4ff64f0b-aaf2-4866-b39d-38d9791407cc",
+    "name": "Process Discovery - ps",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:19.291333+00:00",
+    "finished": "2026-12-13T02:04:19.348151+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1059.004",
+    "guid": "5bec4cc8-f41e-437b-b417-33ff60acf9af",
+    "name": "Obfuscated command line scripts",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:20.392978+00:00",
+    "finished": "2026-12-13T02:04:20.447746+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1070.003",
+    "guid": "a934276e-2be5-4a36-93fd-98adbb5bd4fc",
+    "name": "Clear Bash history (rm)",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:21.447890+00:00",
+    "finished": "2026-12-13T02:04:21.494176+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1082",
+    "guid": "cccb070c-df86-4216-a5bc-9fb60c74e27c",
+    "name": "List OS Information",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:22.494318+00:00",
+    "finished": "2026-12-13T02:04:22.551665+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1087.001",
+    "guid": "f8aab3dd-5990-4bf8-b8ab-2226c951696f",
+    "name": "Enumerate all accounts (Local)",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:23.597953+00:00",
+    "finished": "2026-12-13T02:04:23.644877+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1087.001",
+    "guid": "fed9be70-0186-4bde-9f8a-20945f9370c2",
+    "name": "View sudoers access",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:24.694808+00:00",
+    "finished": "2026-12-13T02:04:24.751803+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1136.001",
+    "guid": "40d8eabd-e394-46f6-8785-b9bfa1d011d2",
+    "name": "Create a user account on a Linux system",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:25.797941+00:00",
+    "finished": "2026-12-13T02:04:25.921367+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1136.001",
+    "guid": "a1040a30-d28b-4eda-bd99-bb2861a4616c",
+    "name": "Create a new user in Linux with `root` UID and GID.",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:27.033389+00:00",
+    "finished": "2026-12-13T02:04:27.190384+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1140",
+    "guid": "b4f6a567-a27a-41e5-b8ef-ac4b4008bb7e",
+    "name": "Base64 decoding with shell utilities",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:28.315911+00:00",
+    "finished": "2026-12-13T02:04:28.374835+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1222.002",
+    "guid": "34ca1464-de9d-40c6-8c77-690adf36a135",
+    "name": "chmod - Change file or folder mode (numeric mode)",
+    "execution": "exit 1",
+    "started": "2026-12-13T02:04:29.374969+00:00",
+    "finished": "2026-12-13T02:04:29.420724+00:00",
+    "detections": [],
+    "verdict": "error"
+  },
+  {
+    "technique": "T1548.001",
+    "guid": "759055b3-3885-4582-a8ec-c00c9d64dd79",
+    "name": "Set a SetUID flag on file",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:30.420902+00:00",
+    "finished": "2026-12-13T02:04:30.476052+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1548.001",
+    "guid": "1ac3272f-9bcf-443a-9888-4b1d3de785c1",
+    "name": "Provide the SetUID capability to a file",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:31.525117+00:00",
+    "finished": "2026-12-13T02:04:31.575981+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1552.004",
+    "guid": "46959285-906d-40fa-9437-5a439accd878",
+    "name": "Discover Private SSH Keys",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:32.623144+00:00",
+    "finished": "2026-12-13T02:04:32.761652+00:00",
+    "detections": [],
+    "verdict": "missed"
+  },
+  {
+    "technique": "T1552.004",
+    "guid": "5e417277-0ae7-4ad5-a3e8-0fa27c122b29",
+    "name": "Find TLS private key files",
+    "execution": "exit 1",
+    "started": "2026-12-13T02:04:33.808163+00:00",
+    "finished": "2026-12-13T02:04:34.015211+00:00",
+    "detections": [],
+    "verdict": "error"
+  },
+  {
+    "technique": "T1564.001",
+    "guid": "61a782e5-9a19-40b5-8ba4-69a4b9f3d7be",
+    "name": "Create a hidden file in a hidden directory",
+    "execution": "ok",
+    "started": "2026-12-13T02:04:35.062154+00:00",
+    "finished": "2026-12-13T02:04:35.112608+00:00",
+    "detections": [],
+    "verdict": "missed"
+  }
+]

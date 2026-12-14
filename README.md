@@ -134,6 +134,78 @@ sops decrypt docker/auth/secrets.enc.env | grep BOOTSTRAP
 
 Add `auth.lab` and `alertmanager.lab` to AdGuard Home's DNS rewrites if `*.lab` is not already wildcarded. Every service keeps its `127.0.0.1` port as a break-glass path that bypasses SSO.
 
+## Network visibility
+
+Three Grafana dashboards (folder **Network**, provisioned from
+`docker/monitoring/grafana/provisioning/dashboards/`) show which devices are on the
+network and what each one is doing:
+
+- **Network — Inventory** lists every device Census knows about: online or
+  offline, name, IP, MAC, vendor, network, how it was found, and when it was
+  first and last seen. It also shows devices online per network over time and
+  the devices that appeared this week. Click an IP to open its DNS and traffic.
+- **Network — Devices** lists every device by client IP with its DNS query volume,
+  the busiest and most-blocked domains, and queries-per-minute over time. Click a
+  row to drill into one device.
+- **Network — Device** shows, for the selected device, every domain it looked up
+  (with a timeline), its top domains, the TLS server names and destinations it
+  connected to, its Suricata alerts, and its raw connections.
+
+Data reaches Loki from two feeds, both read-only:
+
+- **AdGuard Home's DNS query log**, tailed by the workstation's Alloy from the
+  `services_adguard-work` volume (`job="adguard-dns"`, one label: `client`). This
+  is the feed that sees every device, and it populates once the network's DHCP
+  hands out AdGuard as the resolver. HTTPS means you see the domain and time of
+  each lookup, not the page or any search terms.
+- **The Pi sensor's Zeek and Suricata logs**, tailed by Alloy on the Pi
+  (installed by `pi-setup.yml`) and pushed to Loki over the direct `enp4s0` cable
+  (`10.42.0.1:3100`). The Zeek connection/TLS panels and the Suricata alert panel
+  fill in once the sensor actually sees house traffic — today it only sees the
+  PC↔Pi link, so it needs a mirror-port (SPAN) switch between the router and the
+  rest of the network, with the Pi on the mirror port. Raw packet capture and
+  search (Arkime) is a planned follow-up that also depends on that switch.
+
+The monitoring stack reads AdGuard's log volume, so it depends on the `services`
+stack having created `services_adguard-work`.
+
+### Census (device inventory)
+
+`docker/monitoring/census/` is a small stdlib-only service that keeps the
+inventory behind **Network — Inventory**. Every minute it combines:
+
+- the workstation's **ARP table**, for every device it can see on the sensor LAN
+  and the Wi-Fi;
+- an **active sweep of `CENSUS_SWEEP_CIDRS` only** (default `10.42.0.0/24`, the
+  sensor LAN): one empty UDP packet per address makes the kernel ARP-resolve
+  it. Networks larger than /22 are refused. The Wi-Fi uplink is shared, so it
+  is never swept, only observed;
+- **passive mDNS**, for the names phones, laptops, consoles and TVs announce;
+- the **Tailscale local API**, for tailnet devices and when they were last online.
+
+Names come from `names.json`, then Tailscale, mDNS and reverse DNS; vendors from
+the host's IEEE OUI table (`/usr/share/hwdata/oui.txt`, from `hwdata`), with
+private (randomised) MACs marked as such. Name your own devices by MAC or IP:
+
+```sh
+mkdir -p ~/.local/state/homelab/census
+cat > ~/.local/state/homelab/census/names.json <<'JSON'
+{"d8:3a:dd:55:7f:a0": "scaleless (Pi sensor)"}
+JSON
+```
+
+Census runs with host networking (to read the host's neighbour table and hear
+mDNS) but as UID 1000 with no capabilities and a read-only root. It listens only
+on docker0's address, `172.17.0.1:9330`; Prometheus reaches it through
+`host.docker.internal`. Open `http://172.17.0.1:9330/` on the workstation for a
+plain table without Grafana; `/devices` returns JSON and `/metrics` the
+Prometheus series. Devices unseen for 30 days are forgotten.
+
+Alerts (`network` group): `NewDeviceOnNetwork` posts a new device on the sensor
+LAN or tailnet to `#sentinels-of-anor-londo` (Wi-Fi devices are inventoried but
+not alerted on, since the network is shared), and `CensusStale` /
+`CensusSourceFailing` report a stuck scan or a broken source.
+
 ## Alerting
 
 Prometheus rules in `docker/monitoring/prometheus/rules/` cover unreachable targets (including the Pi sensor), unhealthy or stopped containers, low and fast-filling disks, failed or stale backups, failed offsite copies and Doco-CD deployment errors. Alertmanager hands them to Herald (`docker/monitoring/herald`), a small relay that also receives Wazuh alerts, CrowdSec bans, Doco-CD deployments, backup results, attack-range runs and new OpenCTI indicators, and posts each to its channel on a Dark Souls themed Discord server:

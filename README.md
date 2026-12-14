@@ -80,7 +80,7 @@ homelab/
 
 ```bash
 docker network create homelab-net
-mkdir -p ~/.local/state/homelab/{textfile,discord}
+mkdir -p ~/.local/state/homelab/{textfile,discord,aegis-soar/logs} ~/.local/state/homelab/shadowpot/{logs,data,quarantine}
 
 docker compose -f docker/gitops/docker-compose.yml up -d
 ```
@@ -94,6 +94,8 @@ Host-only state stays outside the repository:
 | `docker/services/traefik/certs/` | `lab-wildcard.crt` / `.key` and the local CA |
 | `~/.local/state/homelab/textfile/` | Metrics written by `backup.sh` and `container-health.sh` |
 | `~/.local/state/homelab/discord/<channel>` | One Discord webhook URL per channel, read by Herald |
+| `~/.local/state/homelab/shadowpot/` | ShadowPot's event log, session database, SSH host key and captured payloads |
+| `~/.local/state/homelab/aegis-soar/logs/` | Aegis-SOAR's incident and audit logs |
 | `~/.config/restic/offsite.env` | Offsite repository credentials |
 
 `aegis-soar` and `shadowpot` are built locally from their own repositories.

@@ -197,7 +197,7 @@ services:
       - HERALD_URL=http://herald:8080/event
       - SPECIMEN_OUTBOX=/var/lib/specimen/outbox
     volumes:
-      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/logs:/var/log/shadowpot:ro
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/shadowpot/logs:/var/log/shadowpot:ro
       - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/specimen/stix-outbox:/var/lib/specimen/outbox:ro
     networks:
       - default

@@ -128,7 +128,7 @@ services:
       - ./config/wazuh_agent/ossec.conf:/wazuh-config-mount/etc/ossec.conf
       - /etc:/host/etc:ro
       - /var/log:/host/var/log:ro
-      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/logs:/host/shadowpot:ro
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/shadowpot/logs:/host/shadowpot:ro
       # Keeps client.keys: without it a recreated agent re-enrols under the same name
       # and the manager rejects it as a duplicate, leaving the workstation unmonitored.
       - wazuh_agent_etc:/var/ossec/etc

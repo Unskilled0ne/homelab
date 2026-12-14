@@ -79,7 +79,7 @@ services:
       - ./crowdsec/scenarios/shadowpot-touch.yaml:/etc/crowdsec/scenarios/shadowpot-touch.yaml:ro
       - ./crowdsec/profiles.yaml:/etc/crowdsec/profiles.yaml:ro
       - ./crowdsec/notifications/http.yaml:/etc/crowdsec/notifications/http.yaml:ro
-      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/logs:/var/log/shadowpot:ro
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/shadowpot/logs:/var/log/shadowpot:ro
       - crowdsec-data:/var/lib/crowdsec/data
       - crowdsec-config:/etc/crowdsec
     networks:

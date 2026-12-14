@@ -9,10 +9,10 @@ services:
       - "2222:2222"
       - "127.0.0.1:8085:8080"
     volumes:
-      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/logs:/app/logs
-      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/data:/app/data
-      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/quarantine:/app/quarantine
-      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/shadowpot/config.yaml:/app/config.yaml:ro
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/shadowpot/logs:/app/logs
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/shadowpot/data:/app/data
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/shadowpot/quarantine:/app/quarantine
+      - ./shadowpot/config.yaml:/app/config.yaml:ro
     environment:
       - SOAR_API_TOKEN=${SHADOWPOT_SOAR_TOKEN:?set SHADOWPOT_SOAR_TOKEN}
     user: "1000:1000"
@@ -33,8 +33,8 @@ services:
       - "127.0.0.1:8082:8000"
       - "10.42.0.1:8000:8000"
     volumes:
-      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/soar-incident-response/logs:/app/logs
-      - ${HERMAN_HOME:-/home/unskilledone/Desktop/Herman}/soar-incident-response/config.yaml:/app/config.yaml:ro
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/aegis-soar/logs:/app/logs
+      - ./aegis-soar/config.yaml:/app/config.yaml:ro
     environment:
       - SOAR_API_TOKENS=${SOAR_API_TOKENS:?set SOAR_API_TOKENS}
       - SOAR_PROXY_SECRET=${SOAR_PROXY_SECRET:?set SOAR_PROXY_SECRET}

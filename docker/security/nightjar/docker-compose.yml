@@ -1,6 +1,6 @@
-# nightjar eBPF runtime sensor (https://github.com/Unskilled0ne/nightjar).
+# nightjar eBPF runtime sensor (https://github.com/Unskilled0ne/defense-stack/tree/main/nightjar).
 # Deployed manually, like Wazuh: the image is built locally until it is published.
-#   docker build -t nightjar:local ~/Desktop/Herman/nightjar
+#   docker build -t nightjar:local ~/Desktop/Herman/defense-stack/nightjar
 #   docker compose -f docker/security/nightjar/docker-compose.yml up -d
 name: nightjar
 

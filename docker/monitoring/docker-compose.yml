@@ -17,6 +17,8 @@ services:
       - --storage.tsdb.retention.time=30d
       - --web.enable-lifecycle
       - --web.external-url=https://prometheus.lab
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - default
       - homelab-net
@@ -61,6 +63,36 @@ services:
     networks:
       - default
       - homelab-net
+
+  # Device inventory. Host networking so it reads the host's ARP table, sweeps
+  # the sensor LAN and hears mDNS; unprivileged, it needs no capabilities.
+  # Listens on docker0's address, reachable from Prometheus via host-gateway
+  # but not from any physical network.
+  census:
+    image: python:3.15-slim
+    container_name: census
+    restart: unless-stopped
+    network_mode: host
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["python", "-u", "/app/census.py"]
+    environment:
+      - CENSUS_LISTEN=172.17.0.1:9330
+      - CENSUS_SWEEP_CIDRS=10.42.0.0/24
+      - CENSUS_NETWORKS=sensor-lan=enp4s0,wifi=wlan0
+      - CENSUS_NAMES_FILE=/var/lib/census/names.json
+    volumes:
+      - ./census/census.py:/app/census.py:ro
+      - /usr/share/hwdata/oui.txt:/usr/share/hwdata/oui.txt:ro
+      - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock:ro
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/census:/var/lib/census
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://172.17.0.1:9330/healthz', timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
 
   alertmanager:
     image: prom/alertmanager:v0.35.1

@@ -162,3 +162,36 @@ groups:
           channel: dark-spirit-invaded
         annotations:
           summary: Falco is dropping kernel events; detections may be missed
+
+  - name: network
+    rules:
+      # Only the networks the lab owns: the Wi-Fi uplink is shared, so its
+      # devices are inventoried but not alerted on. Quiet for the first hour
+      # after Census starts, so a fresh deploy does not report every existing
+      # device as new.
+      - alert: NewDeviceOnNetwork
+        expr: |
+          (time() - census_device_first_seen_timestamp_seconds{network=~"sensor-lan|tailscale"} < 900)
+            * on(id) group_left(ip, mac, hostname, vendor, interface) census_device_info
+          and on() (time() - census_started_timestamp_seconds > 3600)
+        labels:
+          severity: warning
+          channel: sentinels-of-anor-londo
+        annotations:
+          summary: "New device on {{ $labels.network }}: {{ $labels.ip }} {{ $labels.mac }} {{ $labels.hostname }} ({{ $labels.vendor }})"
+
+      - alert: CensusStale
+        expr: time() - census_last_scan_timestamp_seconds > 600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Census has not finished a device scan for over 10 minutes"
+
+      - alert: CensusSourceFailing
+        expr: census_source_up == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Census cannot read devices from {{ $labels.source }}"

@@ -4,13 +4,13 @@
           href: https://github.com/Unskilled0ne
     - Aegis SOAR:
         - icon: shield.png
-          href: https://github.com/Unskilled0ne/aegis-soar
+          href: https://github.com/Unskilled0ne/defense-stack/tree/main/aegis-soar
     - ShadowPot:
         - icon: honeypot.png
-          href: https://github.com/Unskilled0ne/shadowpot
+          href: https://github.com/Unskilled0ne/defense-stack/tree/main/shadowpot
     - Pi4 NDR Sensor:
         - icon: raspberry-pi.png
-          href: https://github.com/Unskilled0ne/pi4-ndr-sensor
+          href: https://github.com/Unskilled0ne/defense-stack/tree/main/pi4-ndr-sensor
 
 - Threat Intelligence & SecOps:
     - MITRE ATT&CK:

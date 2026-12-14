@@ -56,6 +56,10 @@ scrape_configs:
     static_configs:
       - targets: ['doco-cd:9120']
 
+  - job_name: census
+    static_configs:
+      - targets: ['host.docker.internal:9330']
+
   - job_name: pi4-sensor
     static_configs:
       - targets: ['10.42.0.161:9100']

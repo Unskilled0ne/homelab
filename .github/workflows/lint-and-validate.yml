@@ -87,10 +87,21 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
 
+      # Key alerts by image name, not tag or digest, so a version bump closes
+      # the alerts it fixes instead of leaving the old tag's set open forever.
+      - name: Alert category
+        id: category
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          name="${IMAGE%%@*}"
+          [[ "${name##*/}" == *:* ]] && name="${name%:*}"
+          echo "name=trivy/$name" >> "$GITHUB_OUTPUT"
+
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy.sarif
-          category: ${{ matrix.image }}
+          category: ${{ steps.category.outputs.name }}
 
   detections:
     name: Detection rules
@@ -105,10 +116,13 @@ jobs:
       - run: pip install pyyaml==6.0.3 ruff==0.17.6
 
       - name: Lint Python
-        run: ruff check scripts docker/monitoring/herald docker/intel/connectors/shadowpot docker/security/wazuh-docker/single-node/config/wazuh_integrations/custom-aegis-soar.py
+        run: ruff check scripts docker/monitoring/herald docker/monitoring/census docker/intel/connectors/shadowpot docker/security/wazuh-docker/single-node/config/wazuh_integrations/custom-aegis-soar.py
 
       - name: Test herald routing
         run: python -m unittest discover -s docker/monitoring/herald -v
+
+      - name: Test census inventory
+        run: python -m unittest discover -s docker/monitoring/census -v
 
       - name: Validate Falco rules
         run: |

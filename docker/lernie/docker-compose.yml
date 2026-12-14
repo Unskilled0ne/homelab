@@ -5,7 +5,7 @@ name: lernie
 # SOPS-encrypted secrets.enc.env (Doco-CD decrypts it); non-secret config is
 # inline below. Reachable at https://lernie.lab behind Authentik.
 x-image: &image
-  image: ghcr.io/unskilled0ne/lernie:sha-a70efebac6675664d9816f6a248441665218ef7f@sha256:b0c66d975d5a787bce86bbf8c62360cc8587b9a4b21919fe272529b8b3da227a
+  image: ghcr.io/unskilled0ne/lernie:sha-3c5df3a20b147e2836407c4e4aca1b0a0ef74ec2@sha256:7d0ba0c2bc1a6c9c812d24c3dc5c368d8f6e90c14fd3b72e244d32a9a0d62a43
 
 x-app-env: &app-env
   # Secrets (LERNIE_SECRET_KEY, LERNIE_DB_PASSWORD, LERNIE_LLM_API_KEY,

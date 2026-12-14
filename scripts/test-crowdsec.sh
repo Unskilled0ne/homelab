@@ -26,13 +26,18 @@ done
 
 explain() { docker exec "$NAME" cscli explain --file "/fixtures/$1" --type shadowpot 2>&1; }
 
+# Capture before matching: with pipefail, `explain | grep -q` fails whenever
+# grep exits on the match while docker exec is still writing (SIGPIPE).
+public="$(explain shadowpot-public.json)"
+lan="$(explain shadowpot-lan.json)"
+
 failed=0
-if explain shadowpot-public.json | grep -q '🟢 homelab/shadowpot-touch'; then
+if grep -q '🟢 homelab/shadowpot-touch' <<<"$public"; then
     echo "PASS  public honeypot interaction triggers homelab/shadowpot-touch"
 else
     echo "FAIL  public honeypot interaction did not trigger homelab/shadowpot-touch"; failed=1
 fi
-if explain shadowpot-lan.json | grep -q 'ignored by whitelist'; then
+if grep -q 'ignored by whitelist' <<<"$lan"; then
     echo "PASS  private source is whitelisted"
 else
     echo "FAIL  private source was not whitelisted"; failed=1

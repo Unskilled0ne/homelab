@@ -3,7 +3,7 @@
 # stamped with the commit they came from. Run `forge test` there first.
 set -euo pipefail
 
-FORGE_DIR="${FORGE_DIR:-$HOME/Desktop/Herman/detection-forge}"
+FORGE_DIR="${FORGE_DIR:-$HOME/Desktop/Herman/defense-stack/detection-forge}"
 DEST="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/docker/security/wazuh-docker/single-node/config/wazuh_rules/sigma_shadowpot_rules.xml"
 SRC="$FORGE_DIR/dist/shadowpot_sigma_rules.xml"
 

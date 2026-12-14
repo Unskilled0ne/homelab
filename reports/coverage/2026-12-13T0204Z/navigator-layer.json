@@ -1,0 +1,132 @@
+{
+  "name": "Homelab detection coverage 2026-12-13T0204Z",
+  "versions": {
+    "layer": "4.5",
+    "navigator": "5.1.0"
+  },
+  "domain": "enterprise-attack",
+  "description": "Atomic Red Team tests executed in the isolated range, scored by Falco and Wazuh detections",
+  "techniques": [
+    {
+      "techniqueID": "T1003.008",
+      "score": 0,
+      "comment": "Access /etc/shadow (Local): missed; Access /etc/passwd (Local): missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1049",
+      "score": 0,
+      "comment": "System Network Connections Discovery via ss or lsof (Linux/MacOS): missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1053.003",
+      "score": 0,
+      "comment": "Cron - Add script to /etc/cron.d folder: missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1057",
+      "score": 0,
+      "comment": "Process Discovery - ps: missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1059.004",
+      "score": 0,
+      "comment": "Obfuscated command line scripts: missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1070.003",
+      "score": 0,
+      "comment": "Clear Bash history (rm): missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1082",
+      "score": 0,
+      "comment": "List OS Information: missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1087.001",
+      "score": 0,
+      "comment": "Enumerate all accounts (Local): missed; View sudoers access: missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1136.001",
+      "score": 0,
+      "comment": "Create a user account on a Linux system: missed; Create a new user in Linux with `root` UID and GID.: missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1140",
+      "score": 0,
+      "comment": "Base64 decoding with shell utilities: missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1222.002",
+      "score": 0,
+      "comment": "chmod - Change file or folder mode (numeric mode): error",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1548.001",
+      "score": 0,
+      "comment": "Set a SetUID flag on file: missed; Provide the SetUID capability to a file: missed",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1552.004",
+      "score": 0,
+      "comment": "Discover Private SSH Keys: missed; Find TLS private key files: error",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1564.001",
+      "score": 0,
+      "comment": "Create a hidden file in a hidden directory: missed",
+      "enabled": true,
+      "showSubtechniques": true
+    }
+  ],
+  "gradient": {
+    "colors": [
+      "#e5534b",
+      "#e8b339",
+      "#57ab5a"
+    ],
+    "minValue": 0,
+    "maxValue": 100
+  },
+  "legendItems": [
+    {
+      "label": "Detected with correct technique",
+      "color": "#57ab5a"
+    },
+    {
+      "label": "Alerted, technique not mapped",
+      "color": "#e8b339"
+    },
+    {
+      "label": "Missed",
+      "color": "#e5534b"
+    }
+  ]
+}

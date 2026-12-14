@@ -80,7 +80,7 @@ homelab/
 
 ```bash
 docker network create homelab-net
-mkdir -p ~/.local/state/homelab/{textfile,discord}
+mkdir -p ~/.local/state/homelab/{textfile,discord,aegis-soar/logs} ~/.local/state/homelab/shadowpot/{logs,data,quarantine}
 
 docker compose -f docker/gitops/docker-compose.yml up -d
 ```
@@ -94,6 +94,8 @@ Host-only state stays outside the repository:
 | `docker/services/traefik/certs/` | `lab-wildcard.crt` / `.key` and the local CA |
 | `~/.local/state/homelab/textfile/` | Metrics written by `backup.sh` and `container-health.sh` |
 | `~/.local/state/homelab/discord/<channel>` | One Discord webhook URL per channel, read by Herald |
+| `~/.local/state/homelab/shadowpot/` | ShadowPot's event log, session database, SSH host key and captured payloads |
+| `~/.local/state/homelab/aegis-soar/logs/` | Aegis-SOAR's incident and audit logs |
 | `~/.config/restic/offsite.env` | Offsite repository credentials |
 
 `aegis-soar` and `shadowpot` are built locally from their own repositories.
@@ -131,6 +133,78 @@ sops decrypt docker/auth/secrets.enc.env | grep BOOTSTRAP
 ```
 
 Add `auth.lab` and `alertmanager.lab` to AdGuard Home's DNS rewrites if `*.lab` is not already wildcarded. Every service keeps its `127.0.0.1` port as a break-glass path that bypasses SSO.
+
+## Network visibility
+
+Three Grafana dashboards (folder **Network**, provisioned from
+`docker/monitoring/grafana/provisioning/dashboards/`) show which devices are on the
+network and what each one is doing:
+
+- **Network — Inventory** lists every device Census knows about: online or
+  offline, name, IP, MAC, vendor, network, how it was found, and when it was
+  first and last seen. It also shows devices online per network over time and
+  the devices that appeared this week. Click an IP to open its DNS and traffic.
+- **Network — Devices** lists every device by client IP with its DNS query volume,
+  the busiest and most-blocked domains, and queries-per-minute over time. Click a
+  row to drill into one device.
+- **Network — Device** shows, for the selected device, every domain it looked up
+  (with a timeline), its top domains, the TLS server names and destinations it
+  connected to, its Suricata alerts, and its raw connections.
+
+Data reaches Loki from two feeds, both read-only:
+
+- **AdGuard Home's DNS query log**, tailed by the workstation's Alloy from the
+  `services_adguard-work` volume (`job="adguard-dns"`, one label: `client`). This
+  is the feed that sees every device, and it populates once the network's DHCP
+  hands out AdGuard as the resolver. HTTPS means you see the domain and time of
+  each lookup, not the page or any search terms.
+- **The Pi sensor's Zeek and Suricata logs**, tailed by Alloy on the Pi
+  (installed by `pi-setup.yml`) and pushed to Loki over the direct `enp4s0` cable
+  (`10.42.0.1:3100`). The Zeek connection/TLS panels and the Suricata alert panel
+  fill in once the sensor actually sees house traffic — today it only sees the
+  PC↔Pi link, so it needs a mirror-port (SPAN) switch between the router and the
+  rest of the network, with the Pi on the mirror port. Raw packet capture and
+  search (Arkime) is a planned follow-up that also depends on that switch.
+
+The monitoring stack reads AdGuard's log volume, so it depends on the `services`
+stack having created `services_adguard-work`.
+
+### Census (device inventory)
+
+`docker/monitoring/census/` is a small stdlib-only service that keeps the
+inventory behind **Network — Inventory**. Every minute it combines:
+
+- the workstation's **ARP table**, for every device it can see on the sensor LAN
+  and the Wi-Fi;
+- an **active sweep of `CENSUS_SWEEP_CIDRS` only** (default `10.42.0.0/24`, the
+  sensor LAN): one empty UDP packet per address makes the kernel ARP-resolve
+  it. Networks larger than /22 are refused. The Wi-Fi uplink is shared, so it
+  is never swept, only observed;
+- **passive mDNS**, for the names phones, laptops, consoles and TVs announce;
+- the **Tailscale local API**, for tailnet devices and when they were last online.
+
+Names come from `names.json`, then Tailscale, mDNS and reverse DNS; vendors from
+the host's IEEE OUI table (`/usr/share/hwdata/oui.txt`, from `hwdata`), with
+private (randomised) MACs marked as such. Name your own devices by MAC or IP:
+
+```sh
+mkdir -p ~/.local/state/homelab/census
+cat > ~/.local/state/homelab/census/names.json <<'JSON'
+{"d8:3a:dd:55:7f:a0": "scaleless (Pi sensor)"}
+JSON
+```
+
+Census runs with host networking (to read the host's neighbour table and hear
+mDNS) but as UID 1000 with no capabilities and a read-only root. It listens only
+on docker0's address, `172.17.0.1:9330`; Prometheus reaches it through
+`host.docker.internal`. Open `http://172.17.0.1:9330/` on the workstation for a
+plain table without Grafana; `/devices` returns JSON and `/metrics` the
+Prometheus series. Devices unseen for 30 days are forgotten.
+
+Alerts (`network` group): `NewDeviceOnNetwork` posts a new device on the sensor
+LAN or tailnet to `#sentinels-of-anor-londo` (Wi-Fi devices are inventoried but
+not alerted on, since the network is shared), and `CensusStale` /
+`CensusSourceFailing` report a stuck scan or a broken source.
 
 ## Alerting
 
@@ -197,9 +271,9 @@ The `wazuh.agent` service monitors the workstation (`/etc` integrity, pacman and
 Detections are code, and every change to them is tested.
 
 - **Falco** (`docker/security/falco/`) watches every container syscall through modern eBPF. Nine custom rules cover cron persistence, account creation, setuid and file capabilities, history tampering, base64 staging, obfuscated shells and hidden files, each tagged with its ATT&CK technique. Events reach Wazuh through the workstation agent and Loki through Alloy.
-- **nightjar** (`docker/security/nightjar/`) is a custom eBPF sensor ([source](https://github.com/Unskilled0ne/nightjar)) that watches exec, outbound TCP, credential changes outside exec, module loads, ptrace, memfd execution and BPF program loads. Its JSON alerts are shipped by the workstation agent and graded by `nightjar_rules.xml` (rules 100801-100812, with ATT&CK IDs); Prometheus scrapes its counters. Deployed manually: `docker build -t nightjar:local <nightjar checkout> && docker compose -f docker/security/nightjar/docker-compose.yml up -d`.
+- **nightjar** (`docker/security/nightjar/`) is a custom eBPF sensor ([source](https://github.com/Unskilled0ne/defense-stack/tree/main/nightjar)) that watches exec, outbound TCP, credential changes outside exec, module loads, ptrace, memfd execution and BPF program loads. Its JSON alerts are shipped by the workstation agent and graded by `nightjar_rules.xml` (rules 100801-100812, with ATT&CK IDs); Prometheus scrapes its counters. Deployed manually: `docker build -t nightjar:local <nightjar checkout> && docker compose -f docker/security/nightjar/docker-compose.yml up -d`.
 - **Wazuh rules** (`config/wazuh_rules/`) grade Falco events by priority and attach ATT&CK IDs so they appear in Wazuh's MITRE dashboard; Zeek notices from the Pi are mapped the same way.
-- **Sigma rules** (`config/wazuh_rules/sigma_shadowpot_rules.xml`) are compiled by [detection-forge](https://github.com/Unskilled0ne/detection-forge) from 109 SigmaHQ Linux rules and 5 custom honeypot rules, and run against every command typed in ShadowPot (shipped by the workstation agent). `scripts/sync-sigma-rules.sh` copies the compiled rules in and stamps the forge commit; every compiled branch is proven in a real Wazuh engine before it ships.
+- **Sigma rules** (`config/wazuh_rules/sigma_shadowpot_rules.xml`) are compiled by [detection-forge](https://github.com/Unskilled0ne/defense-stack/tree/main/detection-forge) from 109 SigmaHQ Linux rules and 5 custom honeypot rules, and run against every command typed in ShadowPot (shipped by the workstation agent). `scripts/sync-sigma-rules.sh` copies the compiled rules in and stamps the forge commit; every compiled branch is proven in a real Wazuh engine before it ships.
 - **Detection tests** (`detections/tests/`) replay sample events through a throwaway Wazuh 4.14.11 manager and assert the exact rule and level; `detections/fim/` does the same for file-integrity rules with real files. CI runs them on every push alongside `falco -V`.
 
 ```bash
@@ -223,7 +297,7 @@ docker exec crowdsec cscli decisions list
 
 ### Malware analysis
 
-Every payload an attacker downloads into ShadowPot is analysed by [Specimen](https://github.com/Unskilled0ne/specimen), which runs as the `specimen.service` user unit. For each new capture it:
+Every payload an attacker downloads into ShadowPot is analysed by [Specimen](https://github.com/Unskilled0ne/defense-stack/tree/main/specimen), which runs as the `specimen.service` user unit. For each new capture it:
 
 1. joins the file to the honeypot event that fetched it (URL, attacker IP, session);
 2. runs static analysis and YARA-X;
@@ -234,8 +308,8 @@ Results go to OpenCTI (the ShadowPot connector imports the STIX bundles from `~/
 
 ```bash
 python3 -m venv ~/.local/share/specimen/venv
-~/.local/share/specimen/venv/bin/pip install git+https://github.com/Unskilled0ne/specimen
-docker build -t specimen-sandbox:local https://github.com/Unskilled0ne/specimen.git#main:sandbox
+~/.local/share/specimen/venv/bin/pip install "git+https://github.com/Unskilled0ne/defense-stack#subdirectory=specimen"
+docker build -t specimen-sandbox:local https://github.com/Unskilled0ne/defense-stack.git#main:specimen/sandbox
 mkdir -p ~/.config/specimen ~/.local/state/homelab/specimen/{reports,stix-outbox,wazuh}
 cp systemd/user/specimen.env.example ~/.config/specimen/specimen.env
 echo "$(printf '0%.0s' {1..64}):placeholder" > ~/.local/state/homelab/specimen/wazuh/specimen-malware
@@ -298,8 +372,8 @@ ssh scaleless sudo tailscale set --advertise-tags=tag:sensor
 `aegis-soar` and `shadowpot` publish images to GHCR from their own CI with a BuildKit SBOM, SLSA provenance, a keyless cosign signature and a GitHub build attestation. Verify before switching the security stack from local builds:
 
 ```bash
-cosign verify ghcr.io/unskilled0ne/aegis-soar:latest \
-  --certificate-identity-regexp '^https://github.com/Unskilled0ne/aegis-soar/' \
+cosign verify ghcr.io/unskilled0ne/defense-stack/aegis-soar:latest \
+  --certificate-identity-regexp '^https://github.com/Unskilled0ne/defense-stack/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

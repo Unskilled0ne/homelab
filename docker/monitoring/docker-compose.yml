@@ -17,6 +17,8 @@ services:
       - --storage.tsdb.retention.time=30d
       - --web.enable-lifecycle
       - --web.external-url=https://prometheus.lab
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - default
       - homelab-net
@@ -40,7 +42,7 @@ services:
       - homelab-net
 
   herald:
-    image: python:3.13-slim
+    image: python:3.15-slim
     container_name: herald
     restart: unless-stopped
     user: "1000:1000"
@@ -61,6 +63,36 @@ services:
     networks:
       - default
       - homelab-net
+
+  # Device inventory. Host networking so it reads the host's ARP table, sweeps
+  # the sensor LAN and hears mDNS; unprivileged, it needs no capabilities.
+  # Listens on docker0's address, reachable from Prometheus via host-gateway
+  # but not from any physical network.
+  census:
+    image: python:3.15-slim
+    container_name: census
+    restart: unless-stopped
+    network_mode: host
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["python", "-u", "/app/census.py"]
+    environment:
+      - CENSUS_LISTEN=172.17.0.1:9330
+      - CENSUS_SWEEP_CIDRS=10.42.0.0/24
+      - CENSUS_NETWORKS=sensor-lan=enp4s0,wifi=wlan0
+      - CENSUS_NAMES_FILE=/var/lib/census/names.json
+    volumes:
+      - ./census/census.py:/app/census.py:ro
+      - /usr/share/hwdata/oui.txt:/usr/share/hwdata/oui.txt:ro
+      - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock:ro
+      - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/census:/var/lib/census
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://172.17.0.1:9330/healthz', timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
 
   alertmanager:
     image: prom/alertmanager:v0.35.1
@@ -86,6 +118,10 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:3100:3100"
+      # Reachable by the Pi sensor over the direct enp4s0 cable (10.42.0.0/24,
+      # a point-to-point link that carries only PC<->Pi traffic) so its Alloy
+      # can push Zeek and Suricata logs. Same exposure pattern as aegis-soar.
+      - "10.42.0.1:3100:3100"
     volumes:
       - loki-data:/loki
     command: -config.file=/etc/loki/local-config.yaml
@@ -101,6 +137,8 @@ services:
       - alloy-data:/var/lib/alloy/data
       - /var/log:/var/log:ro
       - /etc/machine-id:/etc/machine-id:ro
+      # AdGuard Home's query log, read-only, for the per-device DNS feed.
+      - adguard-work:/adguard:ro
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -156,7 +194,7 @@ services:
       - homelab-net
 
   uptime-kuma:
-    image: louislam/uptime-kuma:1.23.17
+    image: louislam/uptime-kuma:2.5.13
     container_name: uptime-kuma
     restart: unless-stopped
     ports:
@@ -179,3 +217,8 @@ volumes:
   loki-data:
   alloy-data:
   uptime-kuma-data:
+  # AdGuard Home's work volume, owned by the services compose project; mounted
+  # read-only into Alloy to tail the DNS query log.
+  adguard-work:
+    external: true
+    name: services_adguard-work

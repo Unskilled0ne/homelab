@@ -1,7 +1,7 @@
 name: auth
 
 x-authentik: &authentik
-  image: ghcr.io/goauthentik/server:2026.8.7
+  image: ghcr.io/goauthentik/server:2026.11.0
   restart: unless-stopped
   shm_size: 512mb
   environment:

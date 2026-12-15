@@ -12,7 +12,7 @@ x-gpu: &gpu
 services:
   ollama:
     <<: *gpu
-    image: ollama/ollama:0.40.19
+    image: ollama/ollama:0.40.22
     container_name: ollama
     restart: unless-stopped
     ports:
@@ -36,7 +36,7 @@ services:
 
   open-webui:
     <<: *gpu
-    image: ghcr.io/open-webui/open-webui:v0.13.5-cuda
+    image: ghcr.io/open-webui/open-webui:v0.14.0-cuda
     container_name: open-webui
     restart: unless-stopped
     ports:

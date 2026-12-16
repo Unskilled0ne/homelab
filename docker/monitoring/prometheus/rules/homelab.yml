@@ -85,6 +85,14 @@ groups:
         annotations:
           summary: "Restic backup exited with code {{ $value }}"
 
+      - alert: BackupIncomplete
+        expr: homelab_backup_unreadable_files > 0
+        labels:
+          severity: warning
+          channel: estus-flask
+        annotations:
+          summary: "Last backup skipped {{ $value }} unreadable file(s)"
+
       - alert: BackupStale
         expr: time() - homelab_backup_last_success_timestamp_seconds > 26 * 3600
         labels:

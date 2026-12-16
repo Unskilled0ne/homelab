@@ -194,6 +194,8 @@
       environment:
         WAZUH_MANAGER: "{{ wazuh_manager }}"
         WAZUH_AGENT_NAME: "{{ wazuh_agent_name }}"
+        WAZUH_REGISTRATION_PASSWORD: "{{ lookup('file', lookup('env', 'HOME') + '/.local/state/homelab/wazuh/authd.pass') }}"
+      no_log: true
 
     - name: Hold Wazuh agent so it never runs ahead of the manager
       ansible.builtin.dpkg_selections:

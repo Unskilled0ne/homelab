@@ -13,6 +13,7 @@ x-authentik: &authentik
     AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS:?set PG_PASS}
     AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
     AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+    AUTHENTIK_WEB__BASE_URL: https://auth.lab
   volumes:
     - authentik-data:/data
     - ./blueprints:/blueprints/custom:ro

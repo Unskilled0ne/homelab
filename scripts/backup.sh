@@ -20,6 +20,8 @@ BACKUP_PATHS=(
 
 started_at="$(date +%s)"
 offsite_rc=""
+unreadable=0
+unreadable_sample=""
 
 ping_healthcheck() {
     [[ -n "$HEALTHCHECK_URL" ]] || return 0
@@ -43,6 +45,8 @@ write_metrics() {
             echo "# TYPE homelab_backup_last_success_timestamp_seconds gauge"
             echo "homelab_backup_last_success_timestamp_seconds ${last_success}"
         fi
+        echo "# TYPE homelab_backup_unreadable_files gauge"
+        echo "homelab_backup_unreadable_files ${unreadable}"
         if [[ -n "$offsite_rc" ]]; then
             echo "# TYPE homelab_backup_offsite_last_exit_code gauge"
             echo "homelab_backup_offsite_last_exit_code ${offsite_rc}"
@@ -60,11 +64,17 @@ notify_herald() {
         title="The flask is empty: backup failed (exit ${rc})"
         level=failure
     fi
+    if [[ "$rc" -eq 0 && "$unreadable" -gt 0 ]]; then
+        title="Estus flask refilled, but ${unreadable} file(s) could not be read"
+        level=warning
+    fi
     [[ -n "$offsite_rc" && "$offsite_rc" -ne 0 ]] && { title+=", offsite copy failed"; level=failure; }
     jq -nc --arg title "$title" --arg level "$level" --arg host "$(uname -n)" \
         --arg duration "$(( $(date +%s) - started_at ))s" --arg offsite "${offsite_rc:-not configured}" \
+        --arg skipped "$unreadable_sample" \
         '{channel: "estus-flask", title: $title, level: $level,
-          fields: {Host: $host, Duration: $duration, Offsite: $offsite}}' \
+          fields: ({Host: $host, Duration: $duration, Offsite: $offsite}
+                   + (if $skipped == "" then {} else {Unreadable: $skipped} end))}' \
         | curl -fsS -m 10 -o /dev/null -H 'Content-Type: application/json' --data-binary @- "$HERALD_URL" || true
 }
 
@@ -86,6 +96,8 @@ for p in "${BACKUP_PATHS[@]}"; do
 done
 
 echo "[+] Backup started $(date -Is)"
+backup_err="$(mktemp)"
+backup_rc=0
 restic backup "${existing[@]}" \
     --exclude-caches \
     --exclude='**/venv' \
@@ -93,7 +105,21 @@ restic backup "${existing[@]}" \
     --exclude='**/__pycache__' \
     --exclude='**/node_modules' \
     --exclude='**/wazuh_indexer_ssl_certs' \
-    --tag automated-daily
+    --tag automated-daily \
+    2> >(tee "$backup_err" >&2) || backup_rc=$?
+wait
+
+# Exit code 3 means the snapshot was saved but some files could not be read.
+# Keep going so retention, the integrity check and the offsite copy still run.
+if [[ "$backup_rc" -eq 3 ]]; then
+    unreadable="$(grep -c '^error: ' "$backup_err" || true)"
+    unreadable_sample="$(grep '^error: ' "$backup_err" | head -3 | cut -c1-200)"
+    echo "[!] Snapshot saved without ${unreadable} unreadable file(s)" >&2
+elif [[ "$backup_rc" -ne 0 ]]; then
+    rm -f "$backup_err"
+    exit "$backup_rc"
+fi
+rm -f "$backup_err"
 
 echo "[+] Applying retention policy"
 restic forget --tag automated-daily --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune

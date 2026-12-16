@@ -85,6 +85,8 @@ jobs:
           output: trivy.sarif
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          # Without this the SARIF report ignores the severity filter and uploads every finding.
+          limit-severities-for-sarif: true
 
       # Key alerts by image name, not tag or digest, so a version bump closes
       # the alerts it fixes instead of leaving the old tag's set open forever.

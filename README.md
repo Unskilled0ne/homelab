@@ -182,7 +182,8 @@ inventory behind **Network — Inventory**. Every minute it combines:
   sensor LAN): one empty UDP packet per address makes the kernel ARP-resolve
   it. Networks larger than /22 are refused. The Wi-Fi uplink is shared, so it
   is never swept, only observed;
-- **passive mDNS**, for the names phones, laptops, consoles and TVs announce;
+- **passive mDNS**, for the names and services (AirPlay, Chromecast, printing)
+  that phones, laptops, consoles and TVs announce;
 - the **Tailscale local API**, for tailnet devices and when they were last online.
 
 Names come from `names.json`, then Tailscale, mDNS and reverse DNS; vendors from
@@ -202,6 +203,22 @@ on docker0's address, `172.17.0.1:9330`; Prometheus reaches it through
 `host.docker.internal`. Open `http://172.17.0.1:9330/` on the workstation for a
 plain table without Grafana; `/devices` returns JSON and `/metrics` the
 Prometheus series. Devices unseen for 30 days are forgotten.
+
+`look.py` shows the same inventory in a terminal, along with the Wi-Fi networks
+in range (signal, access points, band, security). It needs NetworkManager and,
+for port scans, `nmap`:
+
+```sh
+cd docker/monitoring/census
+./look.py               # networks, devices, nearby Wi-Fi; --all, --json
+./look.py own enp4s0    # mark the network on this interface as yours
+./look.py --scan        # add open ports, on networks marked as yours only
+```
+
+A network that is not marked is never probed. The mark covers the connection,
+address range and gateway MAC, so another network that also uses
+`192.168.1.0/24` does not inherit it, and networks larger than /22 cannot be
+marked. A service name ending in `?` is nmap's guess from the port number.
 
 Alerts (`network` group): `NewDeviceOnNetwork` posts a new device on the sensor
 LAN or tailnet to `#sentinels-of-anor-londo` (Wi-Fi devices are inventoried but

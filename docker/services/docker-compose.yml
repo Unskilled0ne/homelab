@@ -29,7 +29,7 @@ services:
       - homelab-net
 
   traefik:
-    image: traefik:v3.8.0
+    image: traefik:v3.8.2
     container_name: traefik
     restart: unless-stopped
     ports:
@@ -67,7 +67,7 @@ services:
       - crowdsec
 
   crowdsec:
-    image: crowdsecurity/crowdsec:v1.8.2
+    image: crowdsecurity/crowdsec:v1.8.3
     container_name: crowdsec
     restart: unless-stopped
     environment:
@@ -89,7 +89,7 @@ services:
       - docker-socket-proxy
 
   homepage:
-    image: ghcr.io/gethomepage/homepage:v2.9.1
+    image: ghcr.io/gethomepage/homepage:v2.10.0
     container_name: homepage
     restart: unless-stopped
     ports:
@@ -109,7 +109,7 @@ services:
       - docker-socket-proxy
 
   adguardhome:
-    image: adguard/adguardhome:v1.0.1
+    image: adguard/adguardhome:v1.0.2
     container_name: adguardhome
     restart: unless-stopped
     ports:
@@ -125,7 +125,7 @@ services:
   # Host networking so it can listen on tailscale0 only. It exits when that
   # interface is missing, and the restart policy retries until it is up.
   lab-dns:
-    image: coredns/coredns:1.14.2
+    image: coredns/coredns:1.15.0
     container_name: lab-dns
     restart: unless-stopped
     network_mode: host

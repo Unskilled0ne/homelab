@@ -61,7 +61,6 @@ class Flows:
         self.lock = threading.Lock()
 
     def feed(self, line):
-        """Take one log line; False if it is not a usable record."""
         try:
             rec = json.loads(line)
             if "query" in rec:
@@ -102,7 +101,6 @@ class Flows:
 
 
 def conversations(conns):
-    """One row per source, destination and port, busiest first."""
     rows = {}
     for c in conns:
         key = (c["src"], c["dst"], c["port"], c["proto"])
@@ -119,7 +117,6 @@ def conversations(conns):
 
 
 def fold_scans(rows):
-    """Turn a source trying many ports of one device in vain into a single row."""
     tried, kept = {}, []
     for row in rows:
         if row["results"].keys() <= {"refused", "no answer"} and row["connections"] <= 3:

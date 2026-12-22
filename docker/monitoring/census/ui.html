@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Census</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f8,#14171a);--card:light-dark(#fff,#1c2024);--text:light-dark(#1b1f23,#e3e6e8);
+--dim:light-dark(#5c666f,#98a2ab);--line:light-dark(#dde1e5,#30363c);--accent:light-dark(#0b62b8,#6db3f2);
+--ok:light-dark(#18703a,#62c584);--bad:light-dark(#b3261e,#f28b82);--warn:light-dark(#8a5a00,#e5b454)}
+*{box-sizing:border-box}
+body{font:15px/1.45 system-ui,sans-serif;margin:0 auto;padding:1.25rem;max-width:1200px;background:var(--bg);color:var(--text)}
+h1{font-size:1.35rem;margin:0}h2{font-size:1.05rem;margin:0}p{margin:.25rem 0}
+.dim{color:var(--dim)}.mono{font-family:ui-monospace,monospace;font-size:.9em}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+header{display:flex;flex-wrap:wrap;gap:.25rem 1rem;align-items:baseline}
+nav{display:flex;gap:.25rem;margin:1rem 0;border-bottom:1px solid var(--line)}
+button,input,select{font:inherit;color:inherit}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:.5rem 1rem;cursor:pointer;color:var(--dim)}
+nav button[aria-selected=true]{color:var(--text);border-color:var(--accent);font-weight:600}
+.tools{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:.75rem}
+input[type=search]{flex:1 1 16rem;max-width:26rem}
+input[type=search],select{padding:.45rem .7rem;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+label{display:flex;gap:.4rem;align-items:center}
+section.group{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:0 0 1rem;overflow-x:auto}
+section.group>div{padding:.75rem 1rem .5rem}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:.5rem 1rem;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:.85rem;font-weight:600;color:var(--dim);white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.item{cursor:pointer}tr.item:hover{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.link{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--accent)}
+.link:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+td.detail{background:var(--bg);padding:1rem}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem;margin:0 0 .75rem}dt{color:var(--dim)}dd{margin:0}
+.empty{padding:1rem}
+@media(max-width:700px){thead{display:none}
+tr{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);padding:.4rem .5rem}
+td,td.num{border:0;padding:.2rem .5rem;text-align:left;overflow-wrap:anywhere;white-space:normal;min-width:0}
+td::before{content:attr(data-label);display:block;font-size:.8rem;color:var(--dim);font-family:system-ui,sans-serif}
+td.detail{grid-column:1/-1}}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1>Census</h1><span id="summary" class="dim">Loading…</span></header>
+<p id="sensor" class="dim" role="status"></p>
+<nav role="tablist"><button role="tab" id="tab-devices">Devices</button><button role="tab" id="tab-traffic">Traffic</button></nav>
+<div class="tools">
+<input type="search" id="q" placeholder="Search name, IP, vendor or service" aria-label="Search">
+<label id="opt-offline"><input type="checkbox" id="offline"> Show offline devices</label>
+<label id="opt-window">Period <select id="window"><option value="1h">Last hour</option><option value="24h">Last 24 hours</option></select></label>
+<label id="opt-problems"><input type="checkbox" id="problems"> Only failed connections</label>
+</div>
+<main id="main"></main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const NETWORKS = {
+  "sensor-lan": ["Your lab", "Your PC and the Pi, on the direct cable. The only network with packet counts."],
+  "tailscale": ["Your Tailscale devices", "Your own devices, wherever they are."],
+  "wifi": ["Shared Wi-Fi", "Everyone on the building's Wi-Fi, mostly other people. Listed passively, never scanned."],
+};
+const PORTS = {22:"SSH",53:"DNS",67:"DHCP",68:"DHCP",80:"Web (HTTP)",123:"Time sync (NTP)",443:"Web (HTTPS)",1514:"Wazuh agent",
+  1515:"Wazuh enrolment",1900:"Device discovery (SSDP)",3100:"Loki logs",5353:"Device discovery (mDNS)",8000:"Aegis SOAR alerts",
+  8081:"Bettercap page",9100:"Pi metrics",9105:"Sensor metrics",41641:"Tailscale",61208:"Glances"};
+const RESULTS = {ok:["Connected","ok"],refused:["Refused","bad"],"no answer":["No answer","bad"],partial:["Incomplete","warn"],announcement:["Broadcast","dim"]};
+let devices = [], flows = null, open = null;
+const state = {tab:"devices", q:"", offline:false, window:"1h", problems:false};
+
+function el(tag, props, ...kids) {
+  const node = Object.assign(document.createElement(tag), props || {});
+  node.append(...kids.filter(k => k !== null && k !== undefined));
+  return node;
+}
+const num = n => n.toLocaleString("en");
+function size(n) { for (const u of ["B","kB","MB","GB"]) { if (n < 1000 || u === "GB") return (u === "B" || n >= 100 ? Math.round(n) : n.toFixed(1)) + " " + u; n /= 1000; } }
+function ago(ts) {
+  const s = Date.now() / 1000 - ts;
+  if (s < 60) return "just now";
+  for (const [u, d] of [["d",86400],["h",3600],["min",60]]) if (s >= d) return Math.floor(s / d) + " " + u + " ago";
+}
+const byIp = ip => devices.find(d => d.ip === ip);
+function nameOf(ip) {
+  const known = byIp(ip);
+  if (known && known.hostname) return known.hostname;
+  if (flows && flows.names[ip]) return flows.names[ip];
+  if (ip === "255.255.255.255" || /^(22[4-9]|23\d)\./.test(ip) || /^ff/i.test(ip) || /\.255$/.test(ip)) return "Everyone on the network";
+  if (/^fe80:/i.test(ip)) return "Local IPv6 address";
+  return "";
+}
+const serviceOf = r => r.ports ? "Port scan, " + num(r.ports) + " closed ports" : PORTS[r.port] || (r.service ? r.service.toUpperCase() : "") || "Port " + r.port;
+const matches = (...text) => !state.q || text.join(" ").toLowerCase().includes(state.q.toLowerCase());
+function host(ip) {
+  const name = nameOf(ip);
+  const b = el("button", {className:"link", title:"Show only traffic with " + ip}, name || ip);
+  b.onclick = e => { e.stopPropagation(); go({tab:"traffic", q:ip}); };
+  return el("div", {}, b, name ? el("div", {className:"dim mono"}, ip) : null);
+}
+function table(heads, rows) {
+  for (const row of rows) if (row.cells.length === heads.length) heads.forEach((h, i) => { row.cells[i].dataset.label = h[0]; });
+  return el("table", {}, el("thead", {}, el("tr", {}, ...heads.map(h => el("th", {className:h[1] || "", scope:"col"}, h[0])))), el("tbody", {}, ...rows));
+}
+function rowPair(key, cells, detail) {
+  const toggle = () => { open = open === key ? null : key; render(); };
+  const tr = el("tr", {className:"item", onclick:toggle, tabIndex:0}, ...cells);
+  tr.dataset.key = key;
+  tr.setAttribute("aria-expanded", open === key);
+  tr.onkeydown = e => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(); } };
+  if (open !== key) return [tr];
+  return [tr, el("tr", {}, el("td", {className:"detail", colSpan:cells.length}, detail()))];
+}
+const td = (content, cls) => el("td", {className:cls || ""}, content);
+
+function trafficFor(ip) {
+  return flows ? flows.windows["24h"].filter(r => r.src === ip || r.dst === ip) : [];
+}
+function deviceDetail(d) {
+  const facts = [["IP address", d.ip], ["MAC address", d.mac], ["Maker", d.vendor], ["Announces", (d.services || []).join(", ")],
+    ["First seen", new Date(d.first_seen * 1000).toLocaleString()], ["Last seen", new Date(d.last_seen * 1000).toLocaleString()]];
+  const box = el("div", {}, el("dl", {}, ...facts.filter(f => f[1]).flatMap(f => [el("dt", {}, f[0]), el("dd", {}, f[1])])));
+  const talk = trafficFor(d.ip);
+  if (talk.length) {
+    const b = el("button", {className:"link"}, "See its traffic (" + num(talk.length) + " conversations in 24 hours)");
+    b.onclick = () => go({tab:"traffic", q:d.ip, window:"24h"});
+    box.append(b);
+  } else box.append(el("p", {className:"dim"}, "No packet counts: the sensor only sees the cable between your PC and the Pi."));
+  return box;
+}
+function renderDevices() {
+  const out = [], order = ["sensor-lan", "tailscale", "wifi"];
+  const nets = [...new Set([...order, ...devices.map(d => d.network)])];
+  for (const net of nets) {
+    const all = devices.filter(d => d.network === net);
+    if (!all.length) continue;
+    const list = all.filter(d => (state.offline || d.online) && matches(d.hostname, d.ip, d.mac, d.vendor, (d.services || []).join(" ")));
+    list.sort((a, b) => b.online - a.online || !a.hostname - !b.hostname || b.last_seen - a.last_seen);
+    const [title, note] = NETWORKS[net] || [net, ""];
+    const lab = net === "sensor-lan";
+    const heads = [["Device"], ["IP address"], ["Maker"], ["Status"]];
+    if (lab) heads.push(["Packets, last 24 h", "num"]);
+    const rows = list.flatMap(d => {
+      const cells = [td((d.hostname || "Unnamed device") + (d.source === "self" ? " (this PC)" : ""), d.hostname ? "" : "dim"), td(d.ip, "mono"), td(d.vendor || "Unknown", d.vendor ? "" : "dim"),
+        td(d.online ? "Online" : "Offline, seen " + ago(d.last_seen), d.online ? "ok" : "dim")];
+      if (lab) cells.push(td(flows ? num(trafficFor(d.ip).reduce((n, r) => n + r.pkts_out + r.pkts_in, 0)) : "–", "num"));
+      return rowPair("d:" + d.id, cells, () => deviceDetail(d));
+    });
+    out.push(el("section", {className:"group"},
+      el("div", {}, el("h2", {}, title), el("p", {className:"dim"}, note + " " + all.filter(d => d.online).length + " online, " + all.length + " known.")),
+      rows.length ? table(heads, rows) : el("p", {className:"empty dim"}, state.q ? "Nothing here matches your search." : "Nothing online right now.")));
+  }
+  return out;
+}
+
+function outcome(results) {
+  const total = Object.values(results).reduce((a, b) => a + b, 0);
+  const failed = (results.refused || 0) + (results["no answer"] || 0);
+  if (failed === total) return [RESULTS[(results.refused || 0) >= (results["no answer"] || 0) ? "refused" : "no answer"][0] + " every time", "bad"];
+  if (failed) return [num(failed) + " of " + num(total) + " failed", "warn"];
+  return results.ok ? RESULTS.ok : results.partial ? RESULTS.partial : RESULTS.announcement;
+}
+function trafficDetail(r) {
+  const recent = flows.recent.filter(c => c.src === r.src && c.dst === r.dst && c.port === r.port && c.proto === r.proto).slice(0, 10);
+  const box = el("div", {}, el("dl", {},
+    el("dt", {}, "Sent"), el("dd", {}, num(r.pkts_out) + " packets, " + size(r.bytes_out)),
+    el("dt", {}, "Received"), el("dd", {}, num(r.pkts_in) + " packets, " + size(r.bytes_in)),
+    el("dt", {}, "Port"), el("dd", {}, r.ports ? num(r.ports) + " different " + r.proto + " ports" : r.port + "/" + r.proto),
+    el("dt", {}, "Results"), el("dd", {}, Object.entries(r.results).map(([k, n]) => RESULTS[k][0] + ": " + num(n)).join(", "))));
+  if (r.ports) { box.append(el("p", {className:"dim"}, "One device tried many ports on another and none were open. Expected if you ran a scan, such as look.py --scan or nmap.")); return box; }
+  if (!recent.length) { box.append(el("p", {className:"dim"}, "None of the newest connections belong to this conversation.")); return box; }
+  box.append(el("h2", {}, "Latest connections"), table([["Time"], ["Result"], ["Packets out", "num"], ["Packets in", "num"], ["Data", "num"]],
+    recent.map(c => el("tr", {}, td(new Date(c.ts * 1000).toLocaleTimeString()), td(...RESULTS[c.result]), td(num(c.pkts_out), "num"),
+      td(num(c.pkts_in), "num"), td(size(c.bytes_out + c.bytes_in), "num")))));
+  return box;
+}
+function renderTraffic() {
+  if (!flows) return [el("section", {className:"group"}, el("p", {className:"empty"}, "No traffic data yet. The collector that reads the Pi sensor is not running."))];
+  const all = flows.windows[state.window];
+  const failed = r => (r.results.refused || 0) + (r.results["no answer"] || 0);
+  const list = all.filter(r => (!state.problems || failed(r)) &&
+    matches(r.src, r.dst, nameOf(r.src), nameOf(r.dst), serviceOf(r), r.port));
+  const shown = list.slice(0, 200);
+  const rows = shown.flatMap(r => rowPair(["t", r.src, r.dst, r.port, r.proto].join("|"), [
+    td(host(r.src)), td(host(r.dst)), td(serviceOf(r)), td(...outcome(r.results)),
+    td(num(r.pkts_out + r.pkts_in), "num"), td(size(r.bytes_out + r.bytes_in), "num"), td(ago(r.last), "num")], () => trafficDetail(r)));
+  const packets = list.reduce((n, r) => n + r.pkts_out + r.pkts_in, 0);
+  return [el("section", {className:"group"},
+    el("div", {}, el("h2", {}, "Who talks to whom"),
+      el("p", {className:"dim"}, "Traffic on the cable between your PC and the Pi, busiest first. " + num(list.length) + " conversations, " + num(packets) + " packets." +
+        (list.length > shown.length ? " Showing the busiest 200; search to narrow it down." : ""))),
+    rows.length ? table([["From"], ["To"], ["What"], ["Result"], ["Packets", "num"], ["Data", "num"], ["Last", "num"]], rows)
+      : el("p", {className:"empty dim"}, "No traffic matches these filters."))];
+}
+
+function render() {
+  const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  const traffic = state.tab === "traffic";
+  $("tab-devices").setAttribute("aria-selected", !traffic);
+  $("tab-traffic").setAttribute("aria-selected", traffic);
+  $("opt-offline").hidden = traffic; $("opt-window").hidden = !traffic; $("opt-problems").hidden = !traffic;
+  if ($("q").value !== state.q) $("q").value = state.q;
+  $("offline").checked = state.offline; $("window").value = state.window; $("problems").checked = state.problems;
+  const mine = devices.filter(d => d.network !== "wifi");
+  $("summary").textContent = mine.filter(d => d.online).length + " of your " + mine.length + " addresses online, " +
+    devices.filter(d => d.network === "wifi" && d.online && d.source !== "self").length + " others on the shared Wi-Fi";
+  const age = flows ? Date.now() / 1000 - flows.updated : Infinity;
+  $("sensor").className = age < 60 ? "dim" : "warn";
+  $("sensor").textContent = age < 60 ? "Packet data is live from the Pi sensor." : flows ? "Packet data is old: last updated " + ago(flows.updated) + "." : "No packet data from the Pi sensor.";
+  $("main").replaceChildren(...(traffic ? renderTraffic() : renderDevices()));
+  if (focus) { const row = [...document.querySelectorAll("tr.item")].find(r => r.dataset.key === focus); if (row) row.focus(); }
+}
+function remember() {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(state)) if (v) p.set(k, v === true ? "1" : v);
+  return "#" + p;
+}
+function go(change) { Object.assign(state, change); open = null; history.pushState(null, "", remember()); render(); scrollTo(0, 0); }
+function restore() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  state.tab = p.get("tab") === "traffic" ? "traffic" : "devices"; state.q = p.get("q") || "";
+  state.window = p.get("window") === "24h" ? "24h" : "1h"; state.offline = p.has("offline"); state.problems = p.has("problems");
+}
+async function load() {
+  try {
+    const [d, f] = await Promise.all([fetch("/devices"), fetch("/flows")]);
+    if (!d.ok) throw new Error("devices: " + d.status);
+    devices = await d.json(); flows = f.ok ? await f.json() : null;
+    render();
+  } catch (err) { $("sensor").className = "bad"; $("sensor").textContent = "Cannot reach Census. The page shows the last data it had."; }
+}
+$("tab-devices").onclick = () => go({tab:"devices", q:""});
+$("tab-traffic").onclick = () => go({tab:"traffic", q:""});
+$("q").oninput = e => { state.q = e.target.value.trim(); history.replaceState(null, "", remember()); render(); };
+$("offline").onchange = e => go({offline:e.target.checked});
+$("problems").onchange = e => go({problems:e.target.checked});
+$("window").onchange = e => go({window:e.target.value});
+onpopstate = () => { restore(); render(); };
+restore(); load(); setInterval(load, 15000);
+</script></body></html>

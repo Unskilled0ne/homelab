@@ -101,12 +101,11 @@ class CensusTest(unittest.TestCase):
         self.assertIn('hostname="Bob\'s \\"TV\\""', text)
         self.assertIn('census_devices{network="wifi",state="online"} 1', text)
 
-    def test_html_escapes_device_names(self):
-        census.merge([{"id": "mac:aa", "ip": "10.17.0.9", "mac": "aa", "hostname": "<script>",
-                       "network": "wifi", "seen": 1000}], 1000)
-        page = census.render_html(census.snapshot(1000), 1000)
-        self.assertNotIn("<script>", page)
-        self.assertIn("&lt;script&gt;", page)
+    def test_page_never_builds_html_from_strings(self):
+        # Device names come from the network, so the page may only add them as text.
+        page = census.read_file(census.UI_FILE)
+        for risky in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
+            self.assertNotIn(risky, page)
 
 
 if __name__ == "__main__":

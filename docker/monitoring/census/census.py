@@ -8,13 +8,12 @@ Sources, all unprivileged:
   - passive mDNS, for the names and services devices announce about themselves;
   - the Tailscale local API, for tailnet devices wherever they are.
 
-Serves Prometheus metrics on /metrics, the inventory as JSON on /devices and
-a plain table on /.
+Serves Prometheus metrics on /metrics, the inventory as JSON on /devices, the
+traffic summary written by flows.py on /flows, and a page for both on /.
 """
 
 import fcntl
 import fnmatch
-import html
 import ipaddress
 import json
 import logging
@@ -46,6 +45,8 @@ ARP_FILE = os.environ.get("CENSUS_ARP_FILE", "/proc/net/arp")
 OUI_FILE = os.environ.get("CENSUS_OUI_FILE", "/usr/share/hwdata/oui.txt")
 NAMES_FILE = os.environ.get("CENSUS_NAMES_FILE", "/etc/census/names.json")
 STATE_FILE = os.environ.get("CENSUS_STATE_FILE", "/var/lib/census/state.json")
+FLOWS_FILE = os.environ.get("CENSUS_FLOWS_FILE", "/var/lib/census/flows.json")
+UI_FILE = os.environ.get("CENSUS_UI_FILE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui.html"))
 TAILSCALE_SOCKET = os.environ.get("CENSUS_TAILSCALE_SOCKET", "/var/run/tailscale/tailscaled.sock")
 
 log = logging.getLogger("census")
@@ -471,31 +472,12 @@ def render_metrics(rows, now):
     return "\n".join(out) + "\n"
 
 
-def render_html(rows, now):
-    def ago(ts):
-        secs = int(now - ts)
-        for unit, size in (("d", 86400), ("h", 3600), ("m", 60)):
-            if secs >= size:
-                return f"{secs // size}{unit} ago"
-        return "now"
-
-    body = "".join(
-        "<tr class='{}'><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
-            "on" if d["online"] else "off", "●" if d["online"] else "○",
-            *(html.escape(str(d.get(k, ""))) for k in ("hostname", "ip", "mac", "vendor", "network", "source")),
-            html.escape(", ".join(d.get("services") or [])),
-            ago(d["last_seen"]),
-        ) for d in rows
-    )
-    online = sum(d["online"] for d in rows)
-    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>Census</title>
-<meta http-equiv="refresh" content="30"><style>
-body{{font:14px system-ui,sans-serif;margin:2rem;background:#111;color:#ddd}}
-table{{border-collapse:collapse;width:100%}}th,td{{padding:.4rem .7rem;text-align:left;border-bottom:1px solid #333}}
-th{{color:#999;font-weight:600}}tr.on td:first-child{{color:#5c5}}tr.off{{color:#777}}td:nth-child(3),td:nth-child(4){{font-family:monospace}}
-</style></head><body><h1>Census</h1><p>{online} online / {len(rows)} known devices</p>
-<table><tr><th></th><th>Name</th><th>IP</th><th>MAC</th><th>Vendor</th><th>Network</th><th>Source</th><th>Announces</th><th>Last seen</th></tr>
-{body}</table></body></html>"""
+def read_file(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -510,7 +492,11 @@ class Handler(BaseHTTPRequestHandler):
             fresh = now - stats["last_scan"] < INTERVAL * 3
             self.reply(200 if fresh else 503, "ok\n" if fresh else "stale\n", "text/plain")
         elif self.path == "/":
-            self.reply(200, render_html(rows, now), "text/html; charset=utf-8")
+            page = read_file(UI_FILE)
+            self.reply(200 if page else 500, page or "ui.html is missing\n", "text/html; charset=utf-8")
+        elif self.path == "/flows":
+            flows = read_file(FLOWS_FILE)
+            self.reply(200 if flows else 404, flows or "{}", "application/json")
         else:
             self.reply(404, "not found\n", "text/plain")
 

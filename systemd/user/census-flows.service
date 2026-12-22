@@ -1,0 +1,11 @@
+[Unit]
+Description=Follow the Pi sensor's Zeek logs for the Census traffic page
+
+[Service]
+ExecStart=/bin/bash -o pipefail -c 'ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 scaleless "tail -q -n 30000 -F /var/log/zeek/conn.log /var/log/zeek/dns.log" | python3 -u %h/homelab/docker/monitoring/census/flows.py %h/.local/state/homelab/census/flows.json'
+Restart=always
+RestartSec=30
+Nice=10
+
+[Install]
+WantedBy=default.target

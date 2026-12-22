@@ -200,9 +200,20 @@ JSON
 Census runs with host networking (to read the host's neighbour table and hear
 mDNS) but as UID 1000 with no capabilities and a read-only root. It listens only
 on docker0's address, `172.17.0.1:9330`; Prometheus reaches it through
-`host.docker.internal`. Open `http://172.17.0.1:9330/` on the workstation for a
-plain table without Grafana; `/devices` returns JSON and `/metrics` the
-Prometheus series. Devices unseen for 30 days are forgotten.
+`host.docker.internal`. Open `http://172.17.0.1:9330/` on the workstation for
+the inventory without Grafana; `/devices` and `/flows` return JSON and `/metrics`
+the Prometheus series. Devices unseen for 30 days are forgotten.
+
+The page has two views. **Devices** groups addresses by network. **Traffic** shows
+who talks to whom, how many packets, and whether it worked, with port scans folded
+into one row. Traffic comes from the Pi's Zeek logs, so it only covers the PC-Pi
+cable. `flows.py` follows those logs over SSH (host alias `scaleless`, key login)
+and writes `flows.json` next to `names.json`; nothing new runs on the Pi:
+
+```sh
+cp systemd/user/census-flows.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now census-flows
+```
 
 `look.py` shows the same inventory in a terminal, along with the Wi-Fi networks
 in range (signal, access points, band, security). It needs NetworkManager and,

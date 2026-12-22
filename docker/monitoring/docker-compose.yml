@@ -85,6 +85,7 @@ services:
       - CENSUS_NAMES_FILE=/var/lib/census/names.json
     volumes:
       - ./census/census.py:/app/census.py:ro
+      - ./census/ui.html:/app/ui.html:ro
       - /usr/share/hwdata/oui.txt:/usr/share/hwdata/oui.txt:ro
       - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock:ro
       - ${HOMELAB_STATE:-/home/unskilledone/.local/state/homelab}/census:/var/lib/census

@@ -5,16 +5,15 @@ Sources, all unprivileged:
   - the host's neighbour (ARP) table, for every device the workstation can see;
   - an active sweep of CENSUS_SWEEP_CIDRS only: one empty UDP datagram per
     address makes the kernel resolve it, so live hosts land in the ARP table;
-  - passive mDNS, for the names devices announce about themselves;
+  - passive mDNS, for the names and services devices announce about themselves;
   - the Tailscale local API, for tailnet devices wherever they are.
 
-Serves Prometheus metrics on /metrics, the inventory as JSON on /devices and
-a plain table on /.
+Serves Prometheus metrics on /metrics, the inventory as JSON on /devices, the
+traffic summary written by flows.py on /flows, and a page for both on /.
 """
 
 import fcntl
 import fnmatch
-import html
 import ipaddress
 import json
 import logging
@@ -31,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 LISTEN = os.environ.get("CENSUS_LISTEN", "172.17.0.1:9330")
 INTERVAL = int(os.environ.get("CENSUS_INTERVAL", "60"))
 OFFLINE_AFTER = int(os.environ.get("CENSUS_OFFLINE_AFTER", "300"))
+SERVICES_FOR = 3600
 FORGET_AFTER = int(os.environ.get("CENSUS_FORGET_DAYS", "30")) * 86400
 SWEEP_CIDRS = [c for c in os.environ.get("CENSUS_SWEEP_CIDRS", "10.42.0.0/24").split(",") if c.strip()]
 SWEEP_MAX_HOSTS = 1024
@@ -45,12 +45,15 @@ ARP_FILE = os.environ.get("CENSUS_ARP_FILE", "/proc/net/arp")
 OUI_FILE = os.environ.get("CENSUS_OUI_FILE", "/usr/share/hwdata/oui.txt")
 NAMES_FILE = os.environ.get("CENSUS_NAMES_FILE", "/etc/census/names.json")
 STATE_FILE = os.environ.get("CENSUS_STATE_FILE", "/var/lib/census/state.json")
+FLOWS_FILE = os.environ.get("CENSUS_FLOWS_FILE", "/var/lib/census/flows.json")
+UI_FILE = os.environ.get("CENSUS_UI_FILE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui.html"))
 TAILSCALE_SOCKET = os.environ.get("CENSUS_TAILSCALE_SOCKET", "/var/run/tailscale/tailscaled.sock")
 
 log = logging.getLogger("census")
 lock = threading.Lock()
 devices = {}
 mdns_names = {}
+mdns_services = {}
 stats = {"scan_duration": 0.0, "last_scan": 0.0, "errors": {}, "started": time.time()}
 
 
@@ -178,24 +181,44 @@ def read_name(data, pos, depth=0):
     raise ValueError("mDNS name compression loop")
 
 
-def parse_mdns(data):
-    """IPv4 address -> name for every A record in an mDNS response."""
+def mdns_records(data):
+    """(name, type, ttl, rdata offset, rdata length) for each record in an mDNS response."""
     qd, an, ns, ar = struct.unpack("!4H", data[4:12])
     if not struct.unpack("!H", data[2:4])[0] & 0x8000:
-        return {}
+        return
     pos = 12
     for _ in range(qd):
         _, pos = read_name(data, pos)
         pos += 4
-    found = {}
     for _ in range(an + ns + ar):
         name, pos = read_name(data, pos)
-        rtype, _, _, rdlength = struct.unpack("!HHIH", data[pos:pos + 10])
+        rtype, _, ttl, rdlength = struct.unpack("!HHIH", data[pos:pos + 10])
         pos += 10
+        yield name, rtype, ttl, pos, rdlength
+        pos += rdlength
+
+
+def parse_mdns(data):
+    """IPv4 address -> name for every A record in an mDNS response."""
+    found = {}
+    for name, rtype, _, pos, rdlength in mdns_records(data):
         if rtype == 1 and rdlength == 4:
             short = name[:-6] if name.lower().endswith(".local") else name
             found[socket.inet_ntoa(data[pos:pos + 4])] = short
-        pos += rdlength
+    return found
+
+
+def parse_mdns_services(data):
+    """Service types the sender offers, e.g. {"airplay", "ipp"}."""
+    found = set()
+    for name, rtype, ttl, pos, _ in mdns_records(data):
+        if rtype != 12 or ttl == 0:
+            continue
+        if name.lower() == "_services._dns-sd._udp.local":
+            name, _ = read_name(data, pos)
+        labels = name.lower().split(".")
+        if len(labels) == 3 and labels[0].startswith("_") and labels[1] in ("_tcp", "_udp") and labels[2] == "local":
+            found.add(labels[0][1:])
     return found
 
 
@@ -213,14 +236,17 @@ def mdns_listener(addresses):
             log.warning("mDNS: cannot join on %s: %s", addr, exc)
     log.info("mDNS: listening passively on %s", ", ".join(addresses) or "nothing")
     while True:
-        data, _ = s.recvfrom(9000)
+        data, (sender, _) = s.recvfrom(9000)
         try:
             names = parse_mdns(data)
+            services = parse_mdns_services(data)
         except (ValueError, IndexError, struct.error, UnicodeError):
             continue
         with lock:
             for ip, name in names.items():
                 mdns_names[ip] = (name, time.time())
+            for service in services:
+                mdns_services.setdefault(sender, {})[service] = time.time()
 
 
 # --- enrichment ------------------------------------------------------------
@@ -288,7 +314,13 @@ def merge(observed, now):
         claimed = {o["ip"] for o in observed if o["id"].startswith("mac:")}
         for stale in [k for k, d in devices.items() if k.startswith("ip:") and d["ip"] in claimed]:
             del devices[stale]
+        by_ip = {d["ip"]: k for k, d in devices.items()
+                 if k.startswith("mac:") and now - d["last_seen"] <= OFFLINE_AFTER}
         for obs in observed:
+            # An mDNS-only sighting of a device whose ARP entry has just expired.
+            if obs["id"].startswith("ip:") and obs["ip"] in by_ip:
+                devices.pop(obs["id"], None)
+                obs["id"] = by_ip[obs["ip"]]
             seen = obs.pop("seen", None)
             dev = devices.setdefault(obs["id"], {"first_seen": seen or now, "last_seen": 0})
             dev.update({k: v for k, v in obs.items() if v or k not in dev})
@@ -334,6 +366,11 @@ def scan(oui, ifaces=None, now=None):
 
     with lock:
         recent_mdns = {ip: n for ip, (n, t) in mdns_names.items() if now - t <= OFFLINE_AFTER}
+        for ip in list(mdns_services):
+            mdns_services[ip] = {s: t for s, t in mdns_services[ip].items() if now - t <= SERVICES_FOR}
+            if not mdns_services[ip]:
+                del mdns_services[ip]
+        services = {ip: sorted(found) for ip, found in mdns_services.items()}
     for ip in recent_mdns:
         iface = next((n for n, (_, net, _) in ifaces.items() if ipaddress.ip_address(ip) in net), "")
         # Only addresses on a watched network: mDNS also advertises the host's
@@ -353,6 +390,7 @@ def scan(oui, ifaces=None, now=None):
     rdns = reverse_dns({o["ip"] for o in observed if not o.get("hostname")}, now)
     hostname = socket.gethostname()
     for o in observed:
+        o["services"] = services.get(o["ip"], [])
         o["vendor"] = o.get("vendor") or vendor_for(o["mac"], oui)
         o["hostname"] = (names.get(o["mac"]) or names.get(o["ip"]) or o.get("hostname")
                          or recent_mdns.get(o["ip"]) or rdns.get(o["ip"])
@@ -434,30 +472,12 @@ def render_metrics(rows, now):
     return "\n".join(out) + "\n"
 
 
-def render_html(rows, now):
-    def ago(ts):
-        secs = int(now - ts)
-        for unit, size in (("d", 86400), ("h", 3600), ("m", 60)):
-            if secs >= size:
-                return f"{secs // size}{unit} ago"
-        return "now"
-
-    body = "".join(
-        "<tr class='{}'><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
-            "on" if d["online"] else "off", "●" if d["online"] else "○",
-            *(html.escape(str(d.get(k, ""))) for k in ("hostname", "ip", "mac", "vendor", "network", "source")),
-            ago(d["last_seen"]),
-        ) for d in rows
-    )
-    online = sum(d["online"] for d in rows)
-    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>Census</title>
-<meta http-equiv="refresh" content="30"><style>
-body{{font:14px system-ui,sans-serif;margin:2rem;background:#111;color:#ddd}}
-table{{border-collapse:collapse;width:100%}}th,td{{padding:.4rem .7rem;text-align:left;border-bottom:1px solid #333}}
-th{{color:#999;font-weight:600}}tr.on td:first-child{{color:#5c5}}tr.off{{color:#777}}td:nth-child(3),td:nth-child(4){{font-family:monospace}}
-</style></head><body><h1>Census</h1><p>{online} online / {len(rows)} known devices</p>
-<table><tr><th></th><th>Name</th><th>IP</th><th>MAC</th><th>Vendor</th><th>Network</th><th>Source</th><th>Last seen</th></tr>
-{body}</table></body></html>"""
+def read_file(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -472,7 +492,11 @@ class Handler(BaseHTTPRequestHandler):
             fresh = now - stats["last_scan"] < INTERVAL * 3
             self.reply(200 if fresh else 503, "ok\n" if fresh else "stale\n", "text/plain")
         elif self.path == "/":
-            self.reply(200, render_html(rows, now), "text/html; charset=utf-8")
+            page = read_file(UI_FILE)
+            self.reply(200 if page else 500, page or "ui.html is missing\n", "text/html; charset=utf-8")
+        elif self.path == "/flows":
+            flows = read_file(FLOWS_FILE)
+            self.reply(200 if flows else 404, flows or "{}", "application/json")
         else:
             self.reply(404, "not found\n", "text/plain")
 

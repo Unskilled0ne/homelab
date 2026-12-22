@@ -23,6 +23,7 @@ class CensusTest(unittest.TestCase):
     def setUp(self):
         census.devices.clear()
         census.mdns_names.clear()
+        census.mdns_services.clear()
 
     def test_arp_keeps_complete_entries_off_docker_bridges(self):
         self.assertEqual(census.parse_arp(ARP), [
@@ -43,6 +44,19 @@ class CensusTest(unittest.TestCase):
     def test_mdns_a_record_gives_a_name(self):
         self.assertEqual(census.parse_mdns(mdns_response("living-room-tv.local", "10.17.0.9")),
                          {"10.17.0.9": "living-room-tv"})
+
+    def test_mdns_services_from_ptr_records(self):
+        def ptr(name, target, ttl=120):
+            def encode(n):
+                return b"".join(bytes([len(p)]) + p.encode() for p in n.split(".")) + b"\x00"
+            rdata = encode(target)
+            return encode(name) + struct.pack("!HHIH", 12, 1, ttl, len(rdata)) + rdata
+        records = [ptr("_ipp._tcp.local", "Office._ipp._tcp.local"),
+                   ptr("_services._dns-sd._udp.local", "_airplay._tcp.local"),
+                   ptr("_ssh._tcp.local", "gone._ssh._tcp.local", ttl=0),
+                   ptr("9.0.17.10.in-addr.arpa", "printer.local")]
+        data = struct.pack("!6H", 0, 0x8400, 0, len(records), 0, 0) + b"".join(records)
+        self.assertEqual(census.parse_mdns_services(data), {"ipp", "airplay"})
 
     def test_mdns_queries_are_ignored(self):
         query = struct.pack("!6H", 0, 0, 1, 0, 0, 0) + b"\x05_http\x04_tcp\x05local\x00" + struct.pack("!HH", 12, 1)
@@ -65,6 +79,16 @@ class CensusTest(unittest.TestCase):
         self.assertEqual(list(census.devices), ["mac:aa"])
         self.assertEqual((census.devices["mac:aa"]["first_seen"], census.devices["mac:aa"]["last_seen"]), (200, 300))
 
+    def test_merge_keeps_one_entry_when_only_mdns_still_sees_a_device(self):
+        by_mac = {"id": "mac:aa", "ip": "10.17.0.9", "mac": "aa", "network": "wifi", "seen": 100}
+        by_ip = {"id": "ip:10.17.0.9", "ip": "10.17.0.9", "mac": "", "network": "wifi"}
+        census.merge([by_mac], 100)
+        census.merge([dict(by_ip, seen=200)], 200)
+        self.assertEqual([(k, d["mac"], d["last_seen"]) for k, d in census.devices.items()], [("mac:aa", "aa", 200)])
+        much_later = 201 + census.OFFLINE_AFTER
+        census.merge([dict(by_ip, seen=much_later)], much_later)
+        self.assertEqual(sorted(census.devices), ["ip:10.17.0.9", "mac:aa"])
+
     def test_offline_after_threshold(self):
         census.merge([{"id": "mac:aa", "ip": "10.17.0.9", "mac": "aa", "network": "wifi", "seen": 1000}], 1000)
         self.assertTrue(census.snapshot(1000 + census.OFFLINE_AFTER)[0]["online"])
@@ -77,12 +101,11 @@ class CensusTest(unittest.TestCase):
         self.assertIn('hostname="Bob\'s \\"TV\\""', text)
         self.assertIn('census_devices{network="wifi",state="online"} 1', text)
 
-    def test_html_escapes_device_names(self):
-        census.merge([{"id": "mac:aa", "ip": "10.17.0.9", "mac": "aa", "hostname": "<script>",
-                       "network": "wifi", "seen": 1000}], 1000)
-        page = census.render_html(census.snapshot(1000), 1000)
-        self.assertNotIn("<script>", page)
-        self.assertIn("&lt;script&gt;", page)
+    def test_page_never_builds_html_from_strings(self):
+        # Device names come from the network, so the page may only add them as text.
+        page = census.read_file(census.UI_FILE)
+        for risky in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
+            self.assertNotIn(risky, page)
 
 
 if __name__ == "__main__":

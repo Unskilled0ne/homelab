@@ -55,6 +55,12 @@
         description: Real-time Service Health & Incident Alerts
         ping: http://uptime-kuma:3001
 
+    - Census:
+        icon: mdi-lan
+        href: https://census.lab
+        description: Devices on the network and who talks to whom
+        ping: http://172.17.0.1:9330
+
     - Alertmanager:
         icon: alertmanager.png
         href: https://alertmanager.lab

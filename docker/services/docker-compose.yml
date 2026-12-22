@@ -122,6 +122,22 @@ services:
       - default
       - homelab-net
 
+  # Host networking so it can listen on tailscale0 only. It exits when that
+  # interface is missing, and the restart policy retries until it is up.
+  lab-dns:
+    image: coredns/coredns:1.14.2
+    container_name: lab-dns
+    restart: unless-stopped
+    network_mode: host
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    command: ["-conf", "/etc/coredns/Corefile"]
+    volumes:
+      - ./lab-dns/Corefile:/etc/coredns/Corefile:ro
+
 volumes:
   crowdsec-data:
   crowdsec-config:

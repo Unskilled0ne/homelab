@@ -48,6 +48,12 @@ http:
       service: cadvisor-service
       middlewares: [crowdsec, authentik]
       tls: {}
+    census-router:
+      rule: "Host(`census.lab`)"
+      entryPoints: [websecure]
+      service: census-service
+      middlewares: [crowdsec, authentik]
+      tls: {}
     ai-router:
       rule: "Host(`ai.lab`)"
       entryPoints: [websecure]
@@ -145,6 +151,10 @@ http:
       loadBalancer:
         servers:
           - url: http://cadvisor:8080
+    census-service:
+      loadBalancer:
+        servers:
+          - url: http://172.17.0.1:9330
     ai-service:
       loadBalancer:
         servers:

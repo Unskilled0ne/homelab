@@ -136,6 +136,16 @@ sops decrypt docker/auth/secrets.enc.env | grep BOOTSTRAP
 
 Add `auth.lab` and `alertmanager.lab` to AdGuard Home's DNS rewrites if `*.lab` is not already wildcarded. Every service keeps its `127.0.0.1` port as a break-glass path that bypasses SSO.
 
+#### Opening `*.lab` from a phone
+
+`lab-dns` answers `*.lab` with the workstation's Tailscale address, on `tailscale0` only. One-time setup:
+
+1. Tailscale admin console, **Access controls**: allow members to reach `tag:server` on port 53, as in `tailscale/policy.hujson`.
+2. Tailscale admin console, **DNS**: add a custom nameserver, `100.99.161.70`, restricted to the domain `lab`.
+3. On the phone: connect Tailscale and install the local root CA, or accept the certificate warning.
+
+If the workstation's Tailscale address changes, update `docker/services/lab-dns/Corefile` and step 2.
+
 ## Network visibility
 
 Three Grafana dashboards (folder **Network**, provisioned from
@@ -200,8 +210,8 @@ JSON
 Census runs with host networking (to read the host's neighbour table and hear
 mDNS) but as UID 1000 with no capabilities and a read-only root. It listens only
 on docker0's address, `172.17.0.1:9330`; Prometheus reaches it through
-`host.docker.internal`. Open `http://172.17.0.1:9330/` on the workstation for
-the inventory without Grafana; `/devices` and `/flows` return JSON and `/metrics`
+`host.docker.internal`. Open `https://census.lab`, or
+`http://172.17.0.1:9330/` on the workstation, for the inventory without Grafana; `/devices` and `/flows` return JSON and `/metrics`
 the Prometheus series. Devices unseen for 30 days are forgotten.
 
 The page has two views. **Devices** groups addresses by network. **Traffic** shows

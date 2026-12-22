@@ -1,0 +1,12 @@
+# Points every *.lab name at the workstation's Tailscale address, for phones
+# and laptops on the tailnet. Answers nothing outside .lab.
+lab {
+    bind tailscale0
+    template IN A {
+        answer "{{ .Name }} 300 IN A 100.99.161.70"
+    }
+    template ANY ANY {
+        rcode NOERROR
+    }
+    errors
+}

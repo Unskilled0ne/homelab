@@ -8,7 +8,7 @@
     {
       "src": ["autogroup:member"],
       "dst": ["tag:server"],
-      "ip": ["tcp:443", "tcp:22"]
+      "ip": ["tcp:443", "tcp:22", "tcp:53", "udp:53"]
     },
     {
       "src": ["autogroup:member"],
